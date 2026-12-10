@@ -7,7 +7,8 @@ import { VERSION } from "kordoc";
 import { dependencyShimsPlugin } from "./scripts/dependency-shims.mjs";
 import { isolatePdfjs } from "./scripts/isolate-pdfjs.mjs";
 import { safeJsZipStrings } from "./scripts/safe-jszip-strings.mjs";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { zodIsolationPlugin, checkBundleIsolation } from "./scripts/zod-isolation.mjs";
 
 const production = process.argv[2] === "production";
 const zip = safeJsZipStrings();
@@ -73,8 +74,9 @@ const ctx = await esbuild.context({
   logLevel: "info",
   sourcemap: production ? false : "inline",
   treeShaking: true,
-  plugins: [lazyModules(), nativeLoader, dependencyShimsPlugin({ mcpValidator: 1 }), zip.plugin, isolatePdfjs({ expectedAssetModules: 2 })],
+  plugins: [zodIsolationPlugin(), lazyModules(), nativeLoader, dependencyShimsPlugin({ mcpValidator: 1 }), zip.plugin, isolatePdfjs({ expectedAssetModules: 2 })],
   minify: production,
+  metafile: production,
   outfile: "main.js",
   banner: { js: banner },
   // kordoc 이 createRequire(import.meta.url)("cfb") 로 cfb 를 동적 로드한다.
@@ -100,9 +102,23 @@ const ctx = await esbuild.context({
 });
 
 if (production) {
-  await ctx.rebuild();
-  zip.assertUsed();
-  await ctx.dispose();
+  // 빌드나 확인이 실패하면 확인을 통과하지 못한 main.js를 남기지 않고 이전 파일로 되돌린다.
+  const previousMain = existsSync("main.js") ? readFileSync("main.js") : null;
+  try {
+    const result = await ctx.rebuild();
+    zip.assertUsed();
+    // zod 전역(__zod_global*)이 번들에 남지 않았는지 확인한다. 다시 읽을 때마다 옛 세대가 붙잡히는 것을 막는다.
+    const isolationProblems = checkBundleIsolation({ metafile: result.metafile, mainJs: readFileSync("main.js", "utf8") });
+    if (isolationProblems.length > 0) {
+      throw new Error(`zod 격리 확인 실패:\n${isolationProblems.join("\n")}`);
+    }
+  } catch (error) {
+    if (previousMain) writeFileSync("main.js", previousMain);
+    else rmSync("main.js", { force: true });
+    throw error;
+  } finally {
+    await ctx.dispose();
+  }
   console.log("✅ production build 완료 → main.js");
 } else {
   await ctx.watch();
