@@ -4,7 +4,7 @@
 
 Convert Korean office documents to Markdown notes inside Obsidian Desktop, preview and edit HWPX, and export Markdown back to HWPX. Everything runs locally and offline; the conversion engine is bundled.
 
-The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.24.59; plugin version 4.24.67).
+The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.76).
 
 ## Features
 
@@ -42,7 +42,7 @@ OCR needs native libraries (ONNX Runtime, sharp, PDFium) and recognition models 
 2. Extract it into `.obsidian/plugins/kordoc-transform/` so that a `runtime/` folder appears next to `main.js`.
 3. Restart Obsidian, then enable text or formula OCR in the plugin settings.
 
-The plugin uses the pack only when its engine version, platform and file hashes match; otherwise OCR stays off and the plugin tells you why. Install the matching pack again after every plugin update. Only Windows x64 packs are provided.
+The plugin uses the pack only when its engine version, platform and file hashes match. If OCR is turned on in the settings but the pack does not match (for example, after a plugin update), conversions continue without OCR and the plugin tells you why and which pack to install; an explicit OCR request (for example from an agent tool) fails with the install guidance instead. Install the matching pack again after every plugin update. Only Windows x64 packs are provided.
 
 ## Tools for AI agents
 
@@ -73,7 +73,7 @@ What this gives you:
 - **Files:** reads the documents you select (or that appear in a watched folder you configured) and writes the converted notes, extracted images, exported HWPX files and diagnostics into the vault folders set in the settings.
 - **Network:** none by default. The local MCP server listens on the loopback interface only and only after you start it. If you configure a completion webhook, the plugin sends the file name, result path and success flag to that URL. The engine runs in offline mode and does not download anything.
 - **Native code:** only the optional OCR add-on runs native code, from the `runtime/` folder you installed yourself.
-- **Bundled code and data:** `main.js` contains the kordoc engine, PDF.js with its CMaps and standard fonts, and other open-source libraries. Their licences are at the top of `main.js` and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); model and native-library licences are inside the OCR add-on.
+- **Bundled code and data:** `main.js` contains the kordoc engine, its PDF engine (hayro, as embedded WebAssembly) and other open-source libraries. Their licences are at the top of `main.js` and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); model and native-library licences are inside the OCR add-on.
 
 ## License
 

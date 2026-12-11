@@ -1,24 +1,5 @@
 import { readFile } from 'node:fs/promises';
 
-// Called by the PDF isolation onLoad hook, which owns these same input files.
-export function transformPdfjs(contents, filename) {
-  const changes = [
-    ['function isEvalSupported() {\n  try {\n    new Function("");\n    return true;\n  } catch {\n    return false;\n  }\n}', 'function isEvalSupported() { return false; }'],
-    ["return Function('return require(\"' + name + '\")')();", 'return typeof process.getBuiltinModule === "function" ? process.getBuiltinModule(name) : require(name);'],
-    ["(function () { return this; })() || Function('return this')()", 'globalThis'],
-  ];
-  if (filename.endsWith('pdf.worker.mjs')) changes.push([
-    'if (isEvalSupported && FeatureTest.isEvalSupported) {\n      const compiled = new PostScriptCompiler().compile(code, domain, range);\n      if (compiled) {\n        return new Function("src", "srcOffset", "dest", "destOffset", compiled);\n      }\n    }',
-    '/* Always use the interpreter, as when isEvalSupported is false. */',
-  ]);
-  for (const [pattern, replacement] of changes) {
-    const count = contents.split(pattern).length - 1;
-    if (count !== 1) throw new Error(`${filename}: expected one PDF.js pattern, found ${count}: ${pattern.slice(0, 50)}`);
-    contents = contents.replace(pattern, replacement);
-  }
-  return contents;
-}
-
 // The desktop host provides setImmediate. Keep a timer fallback for other hosts.
 // Reject unexpected upstream source changes instead of silently dropping the shim.
 export function dependencyShimsPlugin({ setimmediate = 1, immediate = 1, mcpValidator = 0 } = {}) {

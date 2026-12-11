@@ -5,10 +5,10 @@ import { builtinModules } from "node:module";
 import { fileURLToPath } from "url";
 import { VERSION } from "kordoc";
 import { dependencyShimsPlugin } from "./scripts/dependency-shims.mjs";
-import { isolatePdfjs } from "./scripts/isolate-pdfjs.mjs";
+import { embedHayroWasm } from "./scripts/embed-hayro.mjs";
 import { safeJsZipStrings } from "./scripts/safe-jszip-strings.mjs";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { zodIsolationPlugin, checkBundleIsolation } from "./scripts/zod-isolation.mjs";
+import { zodIsolationPlugin, zodSideEffectsPlugin, checkBundleIsolation } from "./scripts/zod-isolation.mjs";
 
 const production = process.argv[2] === "production";
 const zip = safeJsZipStrings();
@@ -39,7 +39,8 @@ const import_meta_url = require('url').pathToFileURL(__filename).href;
 /**
  * external 처리 대상.
  * - obsidian / electron / Node 빌트인: Obsidian 런타임이 제공.
- * 엔진과 pdfjs는 scripts/build-runtime.mjs에서 runtime/engine.cjs로 빌드한다.
+ * 엔진은 scripts/build-runtime.mjs에서 runtime/engine.cjs로 빌드한다.
+ * @rhwp/core, libheif-js는 kordoc의 선택 peer다. 설치되어 있지 않아도 기존 기능이 동작하도록 번들에 넣지 않는다.
  * 네이티브 OCR 라이브러리는 runtime/node_modules에 보존하며 첫 OCR 때 로드한다.
  */
 const external = [
@@ -61,6 +62,8 @@ const external = [
   "@huggingface/transformers",
   "puppeteer-core",
   "zxing-wasm/reader",
+  "@rhwp/core",
+  "libheif-js/libheif-wasm/libheif-bundle.js",
   ...builtinModules,
 ];
 
@@ -74,7 +77,7 @@ const ctx = await esbuild.context({
   logLevel: "info",
   sourcemap: production ? false : "inline",
   treeShaking: true,
-  plugins: [zodIsolationPlugin(), lazyModules(), nativeLoader, dependencyShimsPlugin({ mcpValidator: 1 }), zip.plugin, isolatePdfjs({ expectedAssetModules: 2 })],
+  plugins: [zodIsolationPlugin(), zodSideEffectsPlugin(), lazyModules(), nativeLoader, dependencyShimsPlugin({ mcpValidator: 1 }), zip.plugin, embedHayroWasm()],
   minify: production,
   metafile: production,
   outfile: "main.js",
@@ -85,14 +88,14 @@ const ctx = await esbuild.context({
     module: moduleShim,
     "@hyzyla/pdfium": fileURLToPath(new URL("./src/pdfium-shim.ts", import.meta.url)),
   },
-  // pdfjs-dist 등 ESM .mjs 를 CJS 로 인터롭
+  // ESM 패키지를 CJS 로 인터롭
   mainFields: ["module", "main"],
   conditions: ["import", "node", "default"],
   inject: ["src/model-dir.ts"],
   define: {
     "__KORDOC_RUNTIME_DIRECTORY__": "undefined",
     "process.env.NODE_ENV": production ? '"production"' : '"development"',
-    // kordoc/pdfjs 가 ESM 의 import.meta.url 로 createRequire 를 호출한다.
+    // kordoc 이 ESM 의 import.meta.url 로 createRequire 를 호출한다.
     // Obsidian 은 main.js 를 CJS 로 로드하므로 import.meta.url 이 비어 크래시.
     // __filename(=main.js 경로) 기반 file URL 로 shim 한다.
     "import.meta.url": "import_meta_url",

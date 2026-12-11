@@ -2062,5 +2062,685 @@
   {
     "ko": "{0} 원본 파일은 수정하지 않습니다 — 마스킹된 마크다운만 만듭니다. 원본의 텍스트 레이어·이미지·메타데이터에는 PII 가 그대로 남습니다.",
     "en": "The {0} source file is not modified; only redacted Markdown is created. PII remains in the source text layer, images and metadata."
+  },
+  {
+    "ko": "배포용 구역 압축 해제 크기 초과 (decompression bomb 의심)",
+    "en": "Distribution-document section exceeds the decompressed size limit (possible decompression bomb)"
+  },
+  {
+    "ko": "수식 LaTeX 변환 실패: 수식 텍스트 제외",
+    "en": "Formula LaTeX conversion failed: formula text excluded"
+  },
+  {
+    "ko": "표 칸 {0}개가 격자 상한(행 {1}·열 {2}·칸 {3}) 밖이라 마지막 칸에 글을 합쳤습니다",
+    "en": "{0} table cells were outside the grid limit (rows {1}, columns {2}, cells {3}); their text was merged into the last cell"
+  },
+  {
+    "ko": "OLE 개체(BinData {0})를 본문 여러 곳이 가리켜 개체 표는 처음 자리에만 냈습니다",
+    "en": "The OLE object (BinData {0}) is referenced from several places in the body, so its object table was output only at the first place"
+  },
+  {
+    "ko": "구역 {0} 중 앞 {1}개만 읽었습니다",
+    "en": "Read only the first {1} of {0} sections"
+  },
+  {
+    "ko": "{0}개",
+    "en": "{0}"
+  },
+  {
+    "ko": "{0}개 넘게",
+    "en": "more than {0}"
+  },
+  {
+    "ko": "섹션 {0}: 문서 레코드 {1}개 상한에서 읽기를 멈춰 뒤 내용이 빠졌습니다",
+    "en": "Section {0}: reading stopped at the limit of {1} document records, so later content is missing"
+  },
+  {
+    "ko": "removeChild: 자식이 아닙니다",
+    "en": "removeChild: not a child node"
+  },
+  {
+    "ko": "XML 노드 수 초과 ({0}개, 상한 {1}개): 압축 해제 폭탄 의심",
+    "en": "XML node count exceeded ({0}, limit {1}): possible decompression bomb"
+  },
+  {
+    "ko": "XML 파서(wasm)를 띄울 수 없습니다 — WebAssembly 를 쓸 수 없는 환경",
+    "en": "Cannot start the XML parser (wasm): WebAssembly is not available in this environment"
+  },
+  {
+    "ko": "XML 파싱 실패: 루트 요소가 없음",
+    "en": "XML parsing failed: no root element"
+  },
+  {
+    "ko": "XML 중첩이 깊이 상한({0})을 넘어 그 안쪽 글을 읽지 못했습니다",
+    "en": "XML nesting exceeds the depth limit ({0}), so the text inside was not read"
+  },
+  {
+    "ko": "{0}({1})를 본문 여러 곳이 가리켜 개체 표는 처음 자리에만 냈습니다",
+    "en": "{0} ({1}) is referenced from several places in the body, so its object table was output only at the first place"
+  },
+  {
+    "ko": "파일 읽기 실패: {0} ({1})",
+    "en": "Failed to read file: {0} ({1})"
+  },
+  {
+    "ko": "template: 원고에 {0} 줄이 없어 견본 두문표의 {1} 칸을 비웠습니다. 제목 아래 \"{2}: …\" 줄로 넣을 수 있습니다",
+    "en": "template: the manuscript has no {0} line, so the {1} cell of the sample header table was left empty. You can supply it as a \"{2}: …\" line under the title"
+  },
+  {
+    "ko": "template: 링크 {0}곳은 견본 모드에서 주소 없이 글만 넣었습니다",
+    "en": "template: {0} links were inserted as text only, without addresses, in sample mode"
+  },
+  {
+    "ko": "BinData 압축 해제 누적 상한({0}MB)을 넘어 {1} 부터는 풀지 않았습니다",
+    "en": "The cumulative BinData decompression limit ({0} MB) was exceeded, so entries from {1} onward were not decompressed"
+  },
+  {
+    "ko": "생성형 AI 초안에 흔한 말(사람이 쓴 보고서에는 드묾)",
+    "en": "Phrasing common in generative AI drafts (rare in reports written by people)"
+  },
+  {
+    "ko": "현행·개선안, 결론 줄(⇒) 등 기관에서 쓰는 말로",
+    "en": "Use institutional phrasing such as current state/improvement plan and a conclusion line (⇒)"
+  },
+  {
+    "ko": "연도 약칭 따옴표를 섞어 씀('{0}' {1}곳, '{2}' {3}곳)",
+    "en": "Mixed quotation marks in abbreviated years ('{0}' in {1} places, '{2}' in {3} places)"
+  },
+  {
+    "ko": "한 가지로: {0}{1}",
+    "en": "Use one form: {0}{1}"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값이 비었습니다({1}). 채울 글(문자열)을 주거나 그 키를 빼세요",
+    "en": "The value for input \"{0}\" is empty ({1}). Provide the text to fill in, or remove that key"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값은 문자열·숫자 또는 그 배열이어야 합니다",
+    "en": "The value for input \"{0}\" must be a string, a number, or an array of them"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값을 쓴 칸{1}에 \"{2}\" 값을 다시 써서 \"{3}\" 값은 문서에 남지 않았습니다. 두 키 가운데 하나를 빼거나 칸을 더 자세한 이름으로 가리키세요",
+    "en": "The value for input \"{0}\" was written to cell{1}, where the value \"{2}\" was written again, so the value \"{3}\" does not remain in the document. Remove one of the two keys or refer to the cell by a more specific name"
+  },
+  {
+    "ko": "(target 표 {0}·행 {1}·열 {2})",
+    "en": "(target table {0}, row {1}, column {2})"
+  },
+  {
+    "ko": "표 {0}개는 격자 칸 수가 셀 수의 {1}배를 넘거나 문서 표 칸 예산({2})을 넘어 표 대신 칸 글을 문단으로 냈습니다",
+    "en": "{0} tables had a grid cell count over {1} times the number of cells or over the document table cell budget ({2}), so the cell text was output as paragraphs instead of a table"
+  },
+  {
+    "ko": "그림 {0}개는 화소 상한(문서 그림 화소 합계 {1}만, RLE BMP 압축 바이트당 {2}화소)을 넘어 풀지 않고 원본 그대로 냈습니다",
+    "en": "{0} images exceeded the pixel limit (total document image pixels {1} × 10,000, {2} pixels per compressed byte of RLE BMP), so they were output as the originals without decoding"
+  },
+  {
+    "ko": "손상된 ZIP 복구: 항목 {0}개를 넘는 뒤 항목은 읽지 않았습니다",
+    "en": "Damaged ZIP recovery: entries beyond the first {0} were not read"
+  },
+  {
+    "ko": "손상된 ZIP 복구: 파일이 \"{0}\" 항목 중간에서 잘려 그 항목과 뒤 내용을 읽지 못했습니다",
+    "en": "Damaged ZIP recovery: the file is truncated in the middle of entry \"{0}\", so that entry and what follows could not be read"
+  },
+  {
+    "ko": "지원하지 않는 압축 방식 {0}",
+    "en": "Unsupported compression method {0}"
+  },
+  {
+    "ko": "손상된 ZIP 복구: \"{0}\" 구역을 읽지 못했습니다 ({1})",
+    "en": "Damaged ZIP recovery: could not read section \"{0}\" ({1})"
+  },
+  {
+    "ko": "HEIC·HEIF 이미지를 읽으려면 optional dependency 'libheif-js' 가 필요합니다. `npm install libheif-js` 후 다시 실행하세요. 원인: {0}",
+    "en": "Reading HEIC/HEIF images requires the optional dependency 'libheif-js'. Run `npm install libheif-js` and try again. Cause: {0}"
+  },
+  {
+    "ko": "HEIC·HEIF 디코딩 실패: 이미지가 없습니다",
+    "en": "HEIC/HEIF decoding failed: no image"
+  },
+  {
+    "ko": "HEIC·HEIF 이미지가 너무 큽니다 ({0}×{1})",
+    "en": "The HEIC/HEIF image is too large ({0}×{1})"
+  },
+  {
+    "ko": "문서 그림 화소 예산을 넘었습니다",
+    "en": "The document image pixel budget was exceeded"
+  },
+  {
+    "ko": "HEIC·HEIF 디코딩 실패",
+    "en": "HEIC/HEIF decoding failed"
+  },
+  {
+    "ko": "hayro-pdf.wasm 을 받지 못했습니다 ({0})",
+    "en": "Could not fetch hayro-pdf.wasm ({0})"
+  },
+  {
+    "ko": "닫힌 PDF 문서입니다",
+    "en": "The PDF document is closed"
+  },
+  {
+    "ko": "pack: pack.json 모양이 맞지 않습니다: {0} {1}",
+    "en": "pack: pack.json has the wrong shape: {0} {1}"
+  },
+  {
+    "ko": "pack: {0} 이 너무 큽니다 ({1}MB 까지)",
+    "en": "pack: {0} is too large (up to {1} MB)"
+  },
+  {
+    "ko": "pack: 지원하지 않는 팩 형식 판 {0}. 이 kordoc 은 {1}판을 읽습니다",
+    "en": "pack: unsupported pack format version {0}. This kordoc reads version {1}"
+  },
+  {
+    "ko": "pack: {0} 팩 '{1}' 종류에 글쓰기 프로필이 없습니다. kordoc 4.25.42 이후 판으로 pack build 를 다시 하세요",
+    "en": "pack: kind '{1}' of pack {0} has no writing profile. Rebuild the pack with pack build using kordoc 4.25.42 or later"
+  },
+  {
+    "ko": "ZIP 엔트리 수 초과: {0} 넘음 (최대 {1})",
+    "en": "ZIP entry count exceeded: more than {0} (maximum {1})"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값은 넣지 않았습니다: 이름이 앞부분만 같은 칸 \"{1}\" {2} 자리({3})는 글이 든 다른 칸이라 덮지 않았습니다. 넣을 칸 이름을 문서에 적힌 그대로 주세요",
+    "en": "The value for input \"{0}\" was not inserted: the cell \"{1}\" at {2} ({3}), whose name only shares the beginning, is a different cell that holds text, so it was not overwritten. Give the cell name exactly as written in the document"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값은 넣지 않았습니다: 칸 \"{1}\" {2} 자리({3})는 안내 글(※)만 든 칸이라 덮지 않았습니다",
+    "en": "The value for input \"{0}\" was not inserted: the cell \"{1}\" at {2} ({3}) holds only guidance text (※), so it was not overwritten"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값은 넣지 않았습니다: 칸 \"{1}\" {2} 자리({3})는 고르기 칸이라 덮지 않았습니다. 고를 항목 이름을 키로 \"☑\" 를 주세요",
+    "en": "The value for input \"{0}\" was not inserted: the cell \"{1}\" at {2} ({3}) is a selection cell, so it was not overwritten. Give the name of the item to select as the key with \"☑\" as its value"
+  },
+  {
+    "ko": "입력 \"{0}\" 의 값은 넣지 않았습니다: 칸 \"{1}\" 옆 자리({2})는 다른 칸의 이름이라 덮지 않았습니다",
+    "en": "The value for input \"{0}\" was not inserted: the position next to cell \"{1}\" ({2}) is the name of another cell, so it was not overwritten"
+  },
+  {
+    "ko": "HWP 변환을 멈췄습니다 (요청 취소)",
+    "en": "HWP conversion stopped (request cancelled)"
+  },
+  {
+    "ko": "HWP 변환이 시간 상한({0}초)을 넘어 멈췄습니다. 문서를 나눠 저장하거나 HWPX 로 저장하세요",
+    "en": "HWP conversion stopped after exceeding the time limit ({0} seconds). Split the document or save it as HWPX"
+  },
+  {
+    "ko": "HWP 변환 스레드가 결과 없이 끝났습니다 (코드 {0})",
+    "en": "The HWP conversion thread ended without a result (code {0})"
+  },
+  {
+    "ko": "HWP 로 옮기며 빠진 내용 {0}건: {1}",
+    "en": "{0} items were lost when moving to HWP: {1}"
+  },
+  {
+    "ko": "{0} 단계 글꼴(PDF 이름 {1})을 알아보지 못해 프리셋 글꼴을 씁니다",
+    "en": "The level {0} font (PDF name {1}) was not recognized, so the preset font is used"
+  },
+  {
+    "ko": "글머리(□·ㅇ·-) 줄이 셋 이상인 쪽이 없어 단계·여백을 재지 못했습니다",
+    "en": "No page has three or more bullet lines (square, circle and dash markers), so levels and margins could not be measured"
+  },
+  {
+    "ko": "PDF 쪽 크기 {0}×{1}mm 는 A4 세로가 아닙니다. 용지는 paper 옵션으로 정하세요",
+    "en": "The PDF page size {0}×{1} mm is not A4 portrait. Set the paper with the paper option"
+  },
+  {
+    "ko": "장 번호칸 색 {0} 은 띠 표 장 머리(h2Marker band, 보고서·계획서)에만 씁니다",
+    "en": "The chapter number cell color {0} is used only for band-table chapter headings (h2Marker band; reports and plans)"
+  },
+  {
+    "ko": "PDF 에서 적용할 모양을 찾지 못했습니다. 프리셋 서식 그대로 만듭니다",
+    "en": "No style to apply was found in the PDF. Creating the document with the preset format as is"
+  },
+  {
+    "ko": "압축 해제 크기 초과(선언 크기와 다르거나 상한을 넘음): {0}",
+    "en": "Decompressed size exceeded (differs from the declared size or exceeds the limit): {0}"
+  },
+  {
+    "ko": "항목을 풀 수 없음: {0}",
+    "en": "Cannot decompress entry: {0}"
+  },
+  {
+    "ko": "알 수 없는 PII 모델: {0} (int8 · q4)",
+    "en": "Unknown PII model: {0} (int8 · q4)"
+  },
+  {
+    "ko": "인명·주소 모델을 쓰려면 optional dependency 'onnxruntime-node' 가 필요합니다. `npm install onnxruntime-node` 후 다시 실행하세요. 원인: {0}",
+    "en": "The person-name and address model requires the optional dependency 'onnxruntime-node'. Run `npm install onnxruntime-node` and try again. Cause: {0}"
+  },
+  {
+    "ko": "labels 첫 항목은 O 여야 함",
+    "en": "The first labels entry must be O"
+  },
+  {
+    "ko": "maxTokens - 2 가 overlapTokens 보다 커야 함",
+    "en": "maxTokens - 2 must be greater than overlapTokens"
+  },
+  {
+    "ko": "logits 크기 {0} ≠ {1}토큰 × {2}라벨",
+    "en": "logits size {0} ≠ {1} tokens × {2} labels"
+  },
+  {
+    "ko": "지원하지 않는 토크나이저 모델: {0}",
+    "en": "Unsupported tokenizer model: {0}"
+  },
+  {
+    "ko": "지원하지 않는 정규화: {0}",
+    "en": "Unsupported normalization: {0}"
+  },
+  {
+    "ko": "unk_token 이 vocab 에 없음",
+    "en": "unk_token is not in the vocab"
+  },
+  {
+    "ko": "tokenizer post_processor 에 <s>·</s> 가 없음",
+    "en": "The tokenizer post_processor has no <s> or </s>"
+  },
+  {
+    "ko": "편집 목록(edits)은 배열이어야 합니다",
+    "en": "The edit list (edits) must be an array"
+  },
+  {
+    "ko": "편집 형식 오류: newText·cells[].text 는 문자열, cells 는 배열",
+    "en": "Invalid edit format: newText and cells[].text must be strings and cells must be an array"
+  },
+  {
+    "ko": "{0} 은 렌더 미지원: region·crop 없음",
+    "en": "{0} is not supported by rendering: no region or crop"
+  },
+  {
+    "ko": "sourceId {0} 를 표 {1}개가 함께 쓰고 렌더 region 은 {2}개라 나온 차례로 짝지음",
+    "en": "{1} tables share sourceId {0} and there are {2} render regions, so they were paired in order of appearance"
+  },
+  {
+    "ko": "{0} 모델 받기 실패({1})",
+    "en": "Failed to download the {0} model ({1})"
+  },
+  {
+    "ko": "파일이 너무 큽니다 ({0}MB, 최대 {1}MB)",
+    "en": "The file is too large ({0} MB, maximum {1} MB)"
+  },
+  {
+    "ko": "일반 파일이 아닙니다(장치·FIFO·소켓·폴더). 문서를 일반 파일로 저장한 뒤 그 경로를 주세요",
+    "en": "Not a regular file (device, FIFO, socket or folder). Save the document as a regular file and give its path"
+  },
+  {
+    "ko": "place_seal: 도장 크기는 {0}mm 이하여야 합니다 ({1}mm)",
+    "en": "place_seal: the seal size must be {0} mm or less ({1} mm)"
+  },
+  {
+    "ko": "place_seal: {0} 는 -{1}~{2}mm 숫자여야 합니다 ({3})",
+    "en": "place_seal: {0} must be a number from -{1} to {2} mm ({3})"
+  },
+  {
+    "ko": "place_seal: 앵커 \"{0}\" {1}번째 등장을 찾지 못했습니다 (본문 내 {2}회 등장, occurrence 0..{3})",
+    "en": "place_seal: occurrence number {1} of anchor \"{0}\" was not found (it appears {2} times in the body, occurrence 0..{3})"
+  },
+  {
+    "ko": "여러 줄 문단: 앵커를 {0}번째 줄로 추정했습니다 (글자 폭 근사, dx/dy 로 보정)",
+    "en": "Multi-line paragraph: the anchor was estimated to be on line {0} (approximated from character widths; adjust with dx/dy)"
+  },
+  {
+    "ko": "도장이 용지 오른쪽 끝을 넘어 용지 안으로 당겼습니다 (dx 로 보정)",
+    "en": "The seal extended past the right edge of the paper and was pulled inside it (adjust with dx)"
+  },
+  {
+    "ko": "요소 깊이 {0} 넘는 개체 생략: 묶음·표·글상자가 너무 깊이 겹친 문서",
+    "en": "Objects deeper than element depth {0} were omitted: the document nests groups, tables and text boxes too deeply"
+  },
+  {
+    "ko": "미리보기 그림(PrvImage)은 고치기 전 첫 쪽 그림 그대로입니다. 미리보기 글(PrvText)은 고친 본문으로 다시 썼습니다",
+    "en": "The preview image (PrvImage) is still the first-page image from before editing. The preview text (PrvText) was rewritten from the edited body"
+  },
+  {
+    "ko": "이름 길이가 달라 바꿀 수 없음: {0} → {1}",
+    "en": "Cannot rename because the name lengths differ: {0} → {1}"
+  },
+  {
+    "ko": "블록 삭제는 미지원 (v1), 원본 유지",
+    "en": "Block deletion is not supported (v1); the original is kept"
+  },
+  {
+    "ko": "블록 추가: 앞 원문 블록을 못 찾아 미지원",
+    "en": "Block insertion: not supported because the preceding original block could not be found"
+  },
+  {
+    "ko": "블록 추가는 한 줄 글 문단만 지원 (제목·목록·표·코드·수식·링크는 미지원)",
+    "en": "Block insertion supports only single-line text paragraphs (headings, lists, tables, code, formulas and links are not supported)"
+  },
+  {
+    "ko": "시트 {0}개 가운데 앞 {1}개만 읽었습니다. 뒤 시트 {2}개는 빠졌으니 파일을 나눠 다시 넣으세요.",
+    "en": "Read only the first {1} of {0} sheets. The remaining {2} sheets are missing; split the file and import it again."
+  },
+  {
+    "ko": "시트 \"{0}\": 통합 문서 표 글자 예산({1}자)을 넘어 {2}행 가운데 앞 {3}행만 표로 냈습니다",
+    "en": "Sheet \"{0}\": exceeded the workbook table character budget ({1} characters), so only the first {3} of {2} rows were output as a table"
+  },
+  {
+    "ko": "시트 \"{0}\" 는 앞 시트 \"{1}\" 와 같은 파일({2})을 가리켜 다시 읽지 않았습니다",
+    "en": "Sheet \"{0}\" points to the same file ({2}) as the earlier sheet \"{1}\", so it was not read again"
+  },
+  {
+    "ko": "XLS 레코드 {0}개 상한에서 읽기를 멈춰 {1} 빠졌습니다",
+    "en": "Reading stopped at the limit of {0} XLS records, so {1} is missing"
+  },
+  {
+    "ko": "시트 \"{0}\" 는 앞 시트 \"{1}\" 와 같은 시트 자리(lbPlyPos={2})를 가리켜 다시 읽지 않았습니다",
+    "en": "Sheet \"{0}\" points to the same sheet position (lbPlyPos={2}) as the earlier sheet \"{1}\", so it was not read again"
+  },
+  {
+    "ko": "이름만 바꾸는 엔트리는 지원하지 않음: {0}",
+    "en": "Entries that only rename are not supported: {0}"
+  },
+  {
+    "ko": "OCR 모델을 열지 못했습니다: {0} — ONNX 모델이 아니거나 손상됐거나 EP({1})를 쓸 수 없습니다: {2}",
+    "en": "Could not open the OCR model: {0} — it is not an ONNX model, it is damaged, or the EP ({1}) is not available: {2}"
+  },
+  {
+    "ko": "OCR 세션을 만들지 못했습니다 — KORDOC_ORT_PROVIDERS({0}) 를 확인하세요: {1}",
+    "en": "Could not create the OCR session — check KORDOC_ORT_PROVIDERS ({0}): {1}"
+  },
+  {
+    "ko": "OCR 모델 캐시 손상({0}): 자동 OCR 은 모델을 받지 않습니다. ocr: true(CLI --ocr-mode on)로 다시 파싱하거나 kordoc models 로 다시 받으세요",
+    "en": "The OCR model cache is damaged ({0}): automatic OCR does not download models. Parse again with ocr: true (CLI --ocr-mode on) or download them again with kordoc models"
+  },
+  {
+    "ko": "페이지 {0} 그림 영역 OCR 결과 없음",
+    "en": "Page {0}: no OCR result for the image region"
+  },
+  {
+    "ko": "페이지 {0} pageImages 생략: {1}",
+    "en": "Page {0}: pageImages omitted: {1}"
+  },
+  {
+    "ko": "DocInfo 스트림을 읽지 못해 HWPX 로 바꿀 수 없습니다 (스트림 없음 또는 압축 손상)",
+    "en": "Cannot convert to HWPX because the DocInfo stream could not be read (missing stream or damaged compression)"
+  },
+  {
+    "ko": "단 간격은 0~100mm 여야 합니다: {0}",
+    "en": "The column gap must be 0 to 100 mm: {0}"
+  },
+  {
+    "ko": "HWP3 본문 {0}바이트에서 문단을 하나도 읽지 못했습니다. 손상된 파일이거나 HWP3 문서가 아닐 수 있습니다",
+    "en": "Could not read any paragraph from {0} bytes of HWP3 body. The file may be damaged or may not be an HWP3 document"
+  },
+  {
+    "ko": "표 칸 {0}개가 격자 상한(열 {1}·칸 {2}) 밖이라 마지막 칸에 글을 합쳤습니다",
+    "en": "{0} table cells were outside the grid limit (columns {1}, cells {2}); their text was merged into the last cell"
+  },
+  {
+    "ko": "{0} 본문 글자 수 크기 초과 (최대 {1}자)",
+    "en": "{0} body character count exceeded (maximum {1} characters)"
+  },
+  {
+    "ko": "그림이 아닌 파트라 읽지 않음: {0}",
+    "en": "Not read because the part is not an image: {0}"
+  },
+  {
+    "ko": "DOCX 미주(endnotes.xml) 읽기 실패, 미주 생략: {0}",
+    "en": "Failed to read DOCX endnotes (endnotes.xml); endnotes omitted: {0}"
+  },
+  {
+    "ko": "DOCX 숨긴 글(w:vanish) 출력 제외",
+    "en": "DOCX hidden text (w:vanish) excluded from output"
+  },
+  {
+    "ko": "DOCX 본문에 끼워 넣은 다른 형식 덩이(altChunk{0})의 글은 읽지 않았습니다. 원본 프로그램에서 열어 내용을 확인하세요.",
+    "en": "Text in other-format content embedded in the DOCX body (altChunk{0}) was not read. Open the document in its original program to check the content."
+  },
+  {
+    "ko": "이 DOCX 에는 쪽 나눔 정보가 없어 쪽 범위를 적용하지 못하고 문서 전체를 읽었습니다(Word 밖에서 만든 문서).",
+    "en": "This DOCX has no page-break information, so the page range could not be applied and the whole document was read (a document created outside Word)."
+  },
+  {
+    "ko": "DOCX 메모(comments.xml) 읽기 실패: {0}",
+    "en": "Failed to read DOCX comments (comments.xml): {0}"
+  },
+  {
+    "ko": "ODT의 {0} 값이 올바르지 않습니다",
+    "en": "The {0} value in the ODT is invalid"
+  },
+  {
+    "ko": "ODT의 {0} 크기 초과 (최대 {1})",
+    "en": "The {0} in the ODT exceeds the size limit (maximum {1})"
+  },
+  {
+    "ko": "ODT XML의 요소 깊이가 너무 깊습니다",
+    "en": "The element depth of the ODT XML is too deep"
+  },
+  {
+    "ko": "ODT의 {0} XML이 손상되었습니다",
+    "en": "The {0} XML in the ODT is damaged"
+  },
+  {
+    "ko": "ODT의 {0} XML을 읽을 수 없습니다",
+    "en": "Cannot read the {0} XML in the ODT"
+  },
+  {
+    "ko": "암호화된 ODT는 지원하지 않습니다",
+    "en": "Encrypted ODT files are not supported"
+  },
+  {
+    "ko": "ODT ZIP을 열 수 없습니다",
+    "en": "Cannot open the ODT ZIP"
+  },
+  {
+    "ko": "ODT의 mimetype이 올바르지 않습니다",
+    "en": "The mimetype of the ODT is invalid"
+  },
+  {
+    "ko": "ODT 본문 글자 수 크기 초과",
+    "en": "ODT body character count exceeded"
+  },
+  {
+    "ko": "ODT 본문 공백 크기 초과",
+    "en": "ODT body whitespace size exceeded"
+  },
+  {
+    "ko": "ODT의 content.xml에 본문이 없습니다",
+    "en": "The ODT content.xml has no body"
+  },
+  {
+    "ko": "ODT 그림은 추출하지 않습니다.",
+    "en": "ODT images are not extracted."
+  },
+  {
+    "ko": "ODT 숨긴 글(text:display=none) 출력 제외",
+    "en": "ODT hidden text (text:display=none) excluded from output"
+  },
+  {
+    "ko": "ODT 표 병합 칸이 겹쳐 칸 {0}개의 글을 앞 병합 칸에 잇거나 병합을 줄였습니다",
+    "en": "ODT table merged cells overlap, so the text of {0} cells was joined to the earlier merged cell or the merge was reduced"
+  },
+  {
+    "ko": "ODT 표 {0}개가 표 크기 상한(열 {1}, 칸 {2})을 넘어 뒤 행·열을 잘랐습니다",
+    "en": "{0} ODT tables exceeded the table size limit (columns {1}, cells {2}), so later rows and columns were cut off"
+  },
+  {
+    "ko": "PPTX 그림·개체 폴더의 파트는 XML 로 읽지 않습니다: {0}",
+    "en": "Parts in PPTX picture and object folders are not read as XML: {0}"
+  },
+  {
+    "ko": "그룹이 {0}겹 넘게 중첩돼 더 안쪽 도형의 글은 읽지 않았습니다",
+    "en": "Groups are nested more than {0} levels deep, so text in shapes further inside was not read"
+  },
+  {
+    "ko": "PPTX {0}의 글은 읽지 않습니다 ({1}쪽{2})",
+    "en": "Text in PPTX {0} is not read ({1} pages{2})"
+  },
+  {
+    "ko": ", charts 옵션으로 표·목록",
+    "en": ", use the charts option for tables and lists"
+  },
+  {
+    "ko": "PPTX {0}쪽 발표자 노트는 {1}쪽과 같은 파트({2})라 다시 읽지 않았습니다",
+    "en": "The speaker notes of PPTX slide {0} are the same part ({2}) as those of slide {1}, so they were not read again"
+  },
+  {
+    "ko": "PPTX {0}쪽은 {1}쪽과 같은 슬라이드 파트({2})라 다시 읽지 않았습니다",
+    "en": "PPTX slide {0} is the same slide part ({2}) as slide {1}, so it was not read again"
+  },
+  {
+    "ko": "PPTX {0}쪽 메모 읽기 실패: {1}",
+    "en": "Failed to read the comments of PPTX slide {0}: {1}"
+  },
+  {
+    "ko": "중첩(각주 안 각주·표 안 표)이 깊이 상한을 넘어 그 안쪽 글 일부를 읽지 못했습니다",
+    "en": "Nesting (footnote in footnote, table in table) exceeds the depth limit, so some of the text inside was not read"
+  },
+  {
+    "ko": "삽입 그림 OCR 상한(문서당 {0}개)에 닿아 그림 {1}개는 읽지 않음",
+    "en": "Reached the embedded image OCR limit ({0} per document); {1} images were not read"
+  },
+  {
+    "ko": "파싱을 취소했습니다",
+    "en": "Parsing was cancelled"
+  },
+  {
+    "ko": "지원하지 않는 OpenDocument 문서 형식입니다.",
+    "en": "Unsupported OpenDocument format."
+  },
+  {
+    "ko": "지원하지 않는 이미지 형식입니다: {0}. PNG·JPEG·TIFF 로 변환한 뒤 다시 시도하세요.",
+    "en": "Unsupported image format: {0}. Convert it to PNG, JPEG or TIFF and try again."
+  },
+  {
+    "ko": "멀티페이지 이미지 픽셀 합계 상한(10억) 도달 — {0}페이지부터 생략했습니다. pages 로 나눠서 읽으세요",
+    "en": "Reached the total pixel limit for multi-page images (1 billion); pages from {0} onward were omitted. Read them in parts with pages"
+  },
+  {
+    "ko": "페이지 {0}개는 이미지를 생략했습니다 — 페이지 이미지 누적 상한(128MB) 도달, {1}만 픽셀 초과 또는 손상",
+    "en": "Images were omitted for {0} pages: reached the cumulative page image limit (128 MB), over {1} × 10,000 pixels, or damaged"
+  },
+  {
+    "ko": "HWP 3.x 문서에는 쪽 정보가 없어 쪽 범위를 적용하지 못하고 문서 전체를 읽었습니다.",
+    "en": "HWP 3.x documents have no page information, so the page range could not be applied and the whole document was read."
+  },
+  {
+    "ko": "ODT는 쪽 범위 지정을 지원하지 않습니다.",
+    "en": "ODT does not support page ranges."
+  },
+  {
+    "ko": "페이지 {0} 수식 OCR 실패: {1}",
+    "en": "Page {0}: formula OCR failed: {1}"
+  },
+  {
+    "ko": "페이지 {0} 수식 영역 {1}개 인식 실패: {2}",
+    "en": "Page {0}: failed to recognize {1} formula regions: {2}"
+  },
+  {
+    "ko": "{0}=1 설정으로 한/글 자동화가 꺼져 있습니다. engine을 \"kordoc\"이나 \"auto\"로 선택하세요",
+    "en": "Hangul automation is turned off by the {0}=1 setting. Choose \"kordoc\" or \"auto\" for engine"
+  },
+  {
+    "ko": "BMP 디코딩 실패: 손상된 파일, 지원하지 않는 압축 방식(BI_JPEG·BI_PNG 등), {0}만 픽셀 초과 또는 RLE 압축 바이트에 비해 화소가 지나치게 많음",
+    "en": "BMP decoding failed: damaged file, unsupported compression (BI_JPEG, BI_PNG, etc.), over {0} × 10,000 pixels, or far more pixels than RLE compressed bytes"
+  },
+  {
+    "ko": "{0} 디코딩 실패: 손상된 파일, 지원하지 않는 변형 또는 {1}만 픽셀 초과",
+    "en": "{0} decoding failed: damaged file, unsupported variant, or over {1} × 10,000 pixels"
+  },
+  {
+    "ko": "단계별 서식은 HWPX 견본에서만 잽니다 (감지된 포맷: {0}) — 한글에서 HWPX 로 저장해 넘기세요",
+    "en": "Level-by-level formatting is measured only from HWPX samples (detected format: {0}). Save it as HWPX in Hangul and pass that"
+  },
+  {
+    "ko": "pageImages {0}페이지 생략 — 상한(누적 {1}MB·래스터 픽셀 합계 {2}억) 도달. pages 로 나눠서 읽으세요",
+    "en": "pageImages omitted {0} pages: reached the limit (cumulative {1} MB, total raster pixels {2} × 100 million). Read them in parts with pages"
+  },
+  {
+    "ko": "pageImages 를 WebP 로 내려면 optional dependency 'sharp' 가 필요합니다 — PNG 로 냈습니다. `npm install sharp` 후 다시 실행하세요",
+    "en": "To output pageImages as WebP, the optional dependency 'sharp' is required — output as PNG instead. Run `npm install sharp` and try again"
+  },
+  {
+    "ko": "pageImages {0}페이지는 WebP 로 내지 못해 PNG 로 냈습니다 (가로·세로 16,383px 한도 초과 또는 인코딩 실패)",
+    "en": "pageImages for {0} pages could not be output as WebP and were output as PNG (width or height over the 16,383 px limit, or encoding failed)"
+  },
+  {
+    "ko": "PNG 인코딩 실패로 그림 {0}개를 추출하지 못했습니다",
+    "en": "Could not extract {0} images because PNG encoding failed"
+  },
+  {
+    "ko": "페이지 {0}: 수식 OCR 래스터 픽셀 상한으로 렌더 해상도를 축소했습니다 (작은 수식 인식 결손 가능)",
+    "en": "Page {0}: the render resolution was reduced because of the formula OCR raster pixel limit (small formulas may be missed)"
+  },
+  {
+    "ko": "지원하지 않는 PDF 암호화입니다",
+    "en": "Unsupported PDF encryption"
+  },
+  {
+    "ko": "PDF 파일을 읽을 수 없습니다",
+    "en": "Cannot read the PDF file"
+  },
+  {
+    "ko": "페이지 {0} 해석이 일 상한(연산자·폼 그리기·계획 크기)에 닿아 뒷부분을 읽지 않았습니다",
+    "en": "Page {0}: interpretation reached the work limit (operators, form drawing, plan size), so the rest was not read"
+  },
+  {
+    "ko": "페이지 {0}: 글리프 {1}개의 유니코드 매김(ToUnicode)이 {2}자를 넘어 앞 {3}자만 읽었습니다",
+    "en": "Page {0}: the Unicode mapping (ToUnicode) of {1} glyphs exceeds {2} characters, so only the first {3} characters were read"
+  },
+  {
+    "ko": "PDF 해석 일 상한(연산자·폼 그리기·계획 크기)에 닿아 {0}쪽부터 읽지 않았습니다",
+    "en": "PDF interpretation reached the work limit (operators, form drawing, plan size), so pages from {0} onward were not read"
+  },
+  {
+    "ko": "pageImages 실행 불가: {0}",
+    "en": "pageImages cannot run: {0}"
+  },
+  {
+    "ko": "이미지 기반 PDF ({0}페이지, 텍스트 {1}자): OCR 을 켰지만 글을 읽지 못했습니다 ({2})",
+    "en": "Image-based PDF ({0} pages, {1} characters of text): OCR was turned on but no text could be read ({2})"
+  },
+  {
+    "ko": "사유: {0}",
+    "en": "Reason: {0}"
+  },
+  {
+    "ko": "쪽별 OCR_FAILED 경고 참고",
+    "en": "See the per-page OCR_FAILED warnings"
+  },
+  {
+    "ko": "이미지 기반 PDF ({0}페이지, 텍스트 {1}자): 텍스트 레이어가 없어 OCR이 필요합니다. ocr: true (CLI --ocr-mode on) 로 다시 파싱하면 읽습니다",
+    "en": "Image-based PDF ({0} pages, {1} characters of text): there is no text layer, so OCR is required. Parse again with ocr: true (CLI --ocr-mode on) to read it"
+  },
+  {
+    "ko": "{0}: OCR 을 켰지만 이 쪽을 읽지 못했습니다 ({1})",
+    "en": "{0}: OCR was turned on but this page could not be read ({1})"
+  },
+  {
+    "ko": "OCR_FAILED 경고 참고",
+    "en": "See the OCR_FAILED warning"
+  },
+  {
+    "ko": "{0}: OCR 검토 필요 (ocr: true / CLI --ocr-mode on 로 다시 파싱)",
+    "en": "{0}: OCR review needed (parse again with ocr: true / CLI --ocr-mode on)"
+  },
+  {
+    "ko": "{0}개 이미지 영역에 추출 가능한 텍스트 없음 (그림/차트/도장 내용 누락 가능, OCR 로 읽은 글 없음)",
+    "en": "No extractable text in {0} image regions (picture/chart/seal content may be missing; no text read by OCR)"
+  },
+  {
+    "ko": "{0}개 이미지 영역에 추출 가능한 텍스트 없음 (그림/차트/도장 내용 누락 가능, 그림 속 글은 ocr: true / CLI --ocr-mode on 로 읽습니다)",
+    "en": "No extractable text in {0} image regions (picture/chart/seal content may be missing; read text inside pictures with ocr: true / CLI --ocr-mode on)"
+  },
+  {
+    "ko": "삽입 그림 {0}개({1})는 화소 속 글자(스캔 문서 등)를 탐지하지 못합니다. JPEG·PNG 메타데이터(EXIF·XMP·주석·PNG 글 청크)만 검사했습니다",
+    "en": "{0} inserted pictures ({1}) cannot be checked for text inside the pixels (scanned documents, etc.). Only JPEG and PNG metadata (EXIF, XMP, comments, PNG text chunks) was checked"
+  },
+  {
+    "ko": "유효하지 않은 webhook URL 형식입니다 (비밀 보호를 위해 입력값은 출력하지 않습니다)",
+    "en": "Invalid webhook URL format (the input value is not printed to protect secrets)"
+  },
+  {
+    "ko": "{0} ({1}번 보냄)",
+    "en": "{0} (sent {1} times)"
+  },
+  {
+    "ko": "webhook 응답 HTTP {0}",
+    "en": "webhook response HTTP {0}"
+  },
+  {
+    "ko": "webhook 응답 시간 초과({0}초)",
+    "en": "webhook response timed out ({0} seconds)"
   }
 ]

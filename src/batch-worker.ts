@@ -6,6 +6,7 @@ import { workerPath } from "./engine";
 import { guardZipInput } from "./zip-input-guard";
 import { BrowserParseWorker } from "./browser-parse-worker";
 import { hasRuntimePack, requireRuntimePack, requireWorkerPack } from "./runtime-paths";
+import { withPrintedOcr } from "./ocr-options";
 
 interface Job {
   locale: Locale;
@@ -155,12 +156,12 @@ export class ParseWorkerPool {
       if (this.closed) return;
       await guardZipInput(job.buffer, this.abort.signal);
       if (this.closed) return;
-      const result = await parse(job.buffer, {
+      const result = await parse(job.buffer, withPrintedOcr({
         ...job.options, ocr: job.options.ocr ?? false, formulaOcr: job.options.formulaOcr ?? false, filePath: undefined,
         onProgress: (current, total) => {
           if (!this.closed) job.progress?.(current, total);
         },
-      });
+      }));
       if (!this.closed) job.resolve(result);
     } catch (error) {
       if (!this.closed) job.reject(error instanceof Error ? error : new Error(String(error)));

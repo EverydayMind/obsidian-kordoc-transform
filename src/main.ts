@@ -36,6 +36,7 @@ import { DocumentToolsModal, askPassword } from "./tool-modal";
 import { createToolActions, jsonStringify, offlineParseOptions, parseOffline, parseValues, preciseDocumentFormat, runDocumentTool, type ToolAction, type ToolResult, type ToolRequest } from "./document-tools";
 import { ParseWorkerPool } from "./batch-worker";
 import { runtimePackError } from "./runtime-paths";
+import { ocrFallbackMessage, ocrFallbackWarning, resolveMcpParseOptions, resolveSettingsParseOptions, type ResolvedParseOptions } from "./ocr-fallback";
 export { engineProbe } from "./engine-probe";
 import { createBrowserParseWorker } from "./browser-parse-worker";
 import { createIndexText, INDEX_TEXT_EXTRACTOR } from "./index-text";
@@ -180,6 +181,7 @@ export default class KordocImporterPlugin extends Plugin {
   private readonly selfWritten = new Set<string>();
   private localMcp?: LocalMcpServer;
   private unloading = false;
+  private ocrFallbackNoticeAt = 0;
 
   async onload() {
     initLocale(() => moment.locale());
@@ -435,6 +437,22 @@ export default class KordocImporterPlugin extends Plugin {
 
   parseOptions(): ParseOptions { return offlineParseOptions(this.settings.parseConfig); }
 
+  /** Saved-settings options for a conversion. OCR from the settings is dropped (with one notice) when the OCR add-on pack cannot be used. */
+  resolveParseOptions(): ResolvedParseOptions {
+    const resolved = resolveSettingsParseOptions(this.parseOptions());
+    this.announceOcrFallback(resolved.ocrFallback);
+    return resolved;
+  }
+
+  /** One notice per minute: a folder conversion must not repeat it for every file. */
+  private announceOcrFallback(reason: string | undefined): void {
+    if (!reason) return;
+    const now = Date.now();
+    if (now - this.ocrFallbackNoticeAt < 60_000) return;
+    this.ocrFallbackNoticeAt = now;
+    new Notice(ocrFallbackMessage(reason), 12000);
+  }
+
   async prepareGeneration(source: string, sourcePath?: string): Promise<{ markdown: string; options: MarkdownToHwpxOptions }> {
     const sourceMarkdown = stripFrontmatter(source);
     const file = sourcePath ? this.app.vault.getAbstractFileByPath(sourcePath) : undefined;
@@ -560,13 +578,17 @@ ${jsonStringify(result.report)}
         markdown: file.extension === "md" ? await this.app.vault.read(file) : undefined };
     };
     const source = args.path ? await read(args.path) : undefined;
-    const options = offlineParseOptions({ ...this.parseOptions(), ...(args.options && typeof args.options === "object" ? args.options : {}),
+    // Omitted OCR fields follow the settings and fall back to no OCR; explicit ones stay (explicit true/"force" fails with the pack error).
+    const resolved = resolveMcpParseOptions(this.parseOptions(), args.options);
+    if (name !== "detect_format") this.announceOcrFallback(resolved.ocrFallback);
+    const options = offlineParseOptions({ ...resolved.options,
       ...(args.pages !== undefined ? { pages: args.pages } : {}), ...(args.password !== undefined ? { password: args.password } : {}) });
     if (name === "detect_format") { if (!source) throw new Error(L({ ko: "대상 문서를 지정하세요.", en: "Specify a target document." })); return { format: await preciseDocumentFormat(source.buffer) }; }
     if (name === "parse_document" || name === "parse_metadata") {
       if (!source) throw new Error(L({ ko: "대상 문서를 지정하세요.", en: "Specify a target document." }));
       const result = await parseOffline(source.buffer, { ...options, images: false });
       const safeResult = withoutUnknownPageCount(result);
+      if (resolved.ocrFallback) safeResult.warnings = [...(safeResult.warnings ?? []), ocrFallbackWarning(resolved.ocrFallback)];
       return name === "parse_metadata" ? { format: safeResult.fileType, metadata: safeResult.metadata, ...(safeResult.pageCount !== undefined ? { pageCount: safeResult.pageCount } : {}), outline: safeResult.outline } : safeResult;
     }
     const actions: Record<string, ToolAction> = {
@@ -609,7 +631,7 @@ ${jsonStringify(result.report)}
     }
     const result = await runDocumentTool(request);
     const saved = await this.saveToolResult(request.name, action, result);
-    return { ...saved, report: result.report, result: result.artifacts.filter((a) => typeof a.data === "string" && a.extension !== "svg" && a.extension !== "html").map((a) => ({ kind: a.extension, data: a.extension === "json" ? JSON.parse(a.data as string) as unknown : a.data })) };
+    return { ...saved, ...(resolved.ocrFallback ? { ocrFallback: ocrFallbackMessage(resolved.ocrFallback) } : {}), report: result.report, result: result.artifacts.filter((a) => typeof a.data === "string" && a.extension !== "svg" && a.extension !== "html").map((a) => ({ kind: a.extension, data: a.extension === "json" ? JSON.parse(a.data as string) as unknown : a.data })) };
   }
 
   private async createUniqueArtifact(folder: string, base: string, extension: string, data: string | ArrayBuffer, beforeCreate?: (path: string) => void): Promise<string> {
@@ -791,7 +813,7 @@ ${jsonStringify(result.report)}
   ) {
     const notice = new Notice(L({ ko: `변환 중: ${originalName} …`, en: `Converting: ${originalName} …` }), 0);
     try {
-      const options = this.parseOptions();
+      const { options, ocrFallback } = this.resolveParseOptions();
       let result: ParseResult;
       // OCR options are explicit; bundled models never download at runtime.
         result = await this.getPool().parse(buffer, options, (current, total) => notice.setMessage(L({ ko: `변환 중: ${originalName} · ${current}/${total}`, en: `Converting: ${originalName} · ${current}/${total}` })));
@@ -800,6 +822,8 @@ ${jsonStringify(result.report)}
           if (password === null) { notice.hide(); return; }
           result = await this.getPool().parse(buffer, { ...options, password });
         }
+
+      if (result.success && ocrFallback) result = { ...result, warnings: [...(result.warnings ?? []), ocrFallbackWarning(ocrFallback)] };
 
       if (!result.success) {
         notice.hide();
@@ -814,6 +838,7 @@ ${result.error}${result.code ? ` (${result.code})` : ""}` }),
       }
 
       if (result.fileType === "pdf" && result.qualitySummary?.needsOcr && result.qualitySummary.totalTextChars === 0 && !result.warnings?.some(w => w.code === "OCR_APPLIED")) {
+        if (ocrFallback) throw new Error(L({ ko: `텍스트가 없는 스캔 PDF입니다. OCR이 켜져 있지만 맞는 OCR 추가 팩을 쓸 수 없어 OCR 없이 변환했습니다. 이 플러그인 판(kordoc ${VERSION})에 맞는 OCR 추가 팩을 설치한 뒤 다시 변환하세요. 빈 본문 노트는 저장하지 않았습니다. ${ocrFallback}`, en: `This scanned PDF has no text. OCR is turned on, but the matching OCR add-on pack cannot be used, so it was converted without OCR. Install the OCR add-on pack that matches this plugin version (kordoc ${VERSION}) and convert again. No empty body note was saved. ${ocrFallback}` }));
         throw new Error(options.ocr === false
           ? L({ ko: "텍스트가 없는 스캔 PDF입니다. KorDoc 설정의 ‘로컬 OCR로 스캔·그림 속 글자 인식’을 켜고 다시 변환하세요. 빈 본문 노트는 저장하지 않았습니다.", en: "This scanned PDF has no text. Enable 'Recognize scanned and image text with local OCR' in KorDoc settings and convert again. No empty body note was saved." })
           : L({ ko: "스캔 PDF의 OCR 본문을 얻지 못했습니다. ", en: "Could not obtain OCR text from the scanned PDF. " }) + (result.warnings ?? []).map(w => w.message).join("\n"));

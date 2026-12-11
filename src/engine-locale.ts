@@ -7,11 +7,16 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nestedDiagnosticArguments: Record<number, readonly number[]> = {
   15:[1],28:[0],29:[0],44:[1],47:[0],53:[1],55:[0],56:[0],57:[0],59:[0],61:[1],65:[0],77:[0],78:[3],80:[0],81:[0],104:[2],196:[0],224:[0],225:[0],231:[0],236:[0],237:[0],238:[0],243:[0],304:[0],306:[0],316:[0],
   322:[0],326:[2],341:[2,3],342:[1],344:[1],349:[2,3],382:[1],424:[0],430:[1],431:[1],451:[0],452:[0],458:[0,1],474:[1],475:[1],478:[0],480:[0],494:[1],496:[0],507:[0],
+  // kordoc 4.25.76 additions (appended messages 516..685): fragments and reasons that arrive as an argument of a longer diagnostic.
+  520:[0],540:[1],641:[2],672:[2],683:[0],
 };
+// More authored text first: a longer message with more placeholders must not be shadowed by a shorter
+// pattern whose lazy capture swallows its tail (kordoc 4.25.76 "파일이 너무 큽니다 ({0}MB, 최대 {1}MB)" vs "… ({0}MB)").
+const literalLength = (text: string) => text.replace(/\{\d+\}/g, '').length;
 const patterns = messages.map((pair,index)=>({...pair,index})).sort((a,b) => {
   const aCount = (a.ko.match(/\{\d+\}/g) ?? []).length;
   const bCount = (b.ko.match(/\{\d+\}/g) ?? []).length;
-  return aCount - bCount || b.ko.length - a.ko.length;
+  return literalLength(b.ko) - literalLength(a.ko) || aCount - bCount || b.ko.length - a.ko.length;
 }).map(pair => {
   const positions: number[] = [];
   let at = 0, pattern = '^';

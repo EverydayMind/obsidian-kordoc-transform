@@ -15,6 +15,7 @@ import { EMBEDDED_TEMPLATES } from "./template-data";
 import { preprocessObsidianMarkdown, stripFrontmatter } from "./export-utils";
 import { guardZipInput } from "./zip-input-guard";
 import { requireRuntimePack } from "./runtime-paths";
+import { withPrintedOcr } from "./ocr-options";
 
 export function createToolActions(locale: Locale = getLocale()) {
  const L = <T>(values: {ko:T;en:T}):T => values[locale];
@@ -96,7 +97,7 @@ export async function parseOffline(buffer: ArrayBuffer, options: ParseOptions = 
   if (options.ocr || options.formulaOcr) requireRuntimePack();
   buffer = buffer.slice(0);
   await guardZipInput(buffer);
-  const result = await parse(buffer, offlineParseOptions(options));
+  const result = await parse(buffer, withPrintedOcr(offlineParseOptions(options)));
   if (!result.success) throw new Error(`${result.error}${result.code ? ` (${result.code})` : ""}`);
   return result;
 }
@@ -217,7 +218,7 @@ ${result.skipped.map((s) => s.reason).join("\n")}` }));
     case "svg":
     case "html":
     case "regions": {
-      const renderOptions = { pages: options.pages, password: options.password, reflow: true, highlights: request.highlights, reflowMode: request.reflowMode };
+      const renderOptions = { pages: typeof options.pages === "number" ? [options.pages] : options.pages, password: options.password, reflow: true, highlights: request.highlights, reflowMode: request.reflowMode };
       if (request.action === "regions") {
         const result = await renderDocumentToScene(bytes(), renderOptions);
         json(artifactName("region"), result.scene.regions);

@@ -1,6 +1,7 @@
 import { L } from "./locale";
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import type { ParseOptions, RedactRule, MarkdownToHwpxOptions } from "./engine";
+import { ocrFallbackMessage, type ResolvedParseOptions } from "./ocr-fallback";
 import { createToolActions, parseValues, runDocumentTool, jsonStringify, type ToolAction, type ToolRequest, type ToolResult } from "./document-tools";
 import { EMBEDDED_TEMPLATES } from "./template-data";
 import { templateSample, templateTitle } from './template-locale';
@@ -8,6 +9,8 @@ import { templateSample, templateTitle } from './template-locale';
 export interface ToolModalHost {
   app: App;
   parseOptions(): ParseOptions;
+  /** Saved-settings options; OCR is dropped (with one notice) when the OCR add-on pack cannot be used. */
+  resolveParseOptions(): ResolvedParseOptions;
   prepareGeneration(source: string, sourcePath?: string): Promise<{ markdown: string; options: MarkdownToHwpxOptions }>;
   saveToolResult(name: string, action: ToolAction, result: ToolResult): Promise<unknown>;
 }
@@ -111,7 +114,7 @@ export class DocumentToolsModal extends Modal {
       if (this.action === "fill") new Setting(values).addButton((b) => b.setButtonText(L({ ko: "필드 불러오기", en: "Load fields" })).onClick(async () => {
         try {
           const source = this.external ?? await this.readPath(this.path);
-          const form = await runDocumentTool({ action: "form", ...source, options: this.host.parseOptions() });
+          const form = await runDocumentTool({ action: "form", ...source, options: this.host.resolveParseOptions().options });
           const report = form.report;
           if (!report || typeof report !== "object" || !("result" in report)) throw new Error("Invalid form report");
           const details = report.result;
@@ -155,8 +158,9 @@ export class DocumentToolsModal extends Modal {
       this.busy = true; button.setDisabled(true); status.setText(L({ ko: "처리 중…", en: "Processing…" }));
       try {
         const source = this.action === "template" ? { name: templateId } : this.external ?? await this.readPath(this.path);
+        const resolved = this.host.resolveParseOptions();
         const request: ToolRequest = { action: this.action, ...source,
-          options: { ...this.host.parseOptions(), pages, password }, template: templateId, requireUnique,
+          options: { ...resolved.options, pages, password }, template: templateId, requireUnique,
           highlights: highlights.split(",").map((s) => s.trim()).filter(Boolean), reflowMode,
           redactOptions: { rules, maskChar }, tableIndex: tableIndex.trim() ? Number(tableIndex) : undefined,
         };
@@ -178,7 +182,7 @@ export class DocumentToolsModal extends Modal {
         }
         const result = await runDocumentTool(request);
         await this.host.saveToolResult(source.name, this.action, result);
-        status.setText(L({ ko: `완료: 결과 ${result.artifacts.length}개와 보고서를 저장했습니다.`, en: `Complete: saved ${result.artifacts.length} results and the report.` }));
+        status.setText(L({ ko: `완료: 결과 ${result.artifacts.length}개와 보고서를 저장했습니다.`, en: `Complete: saved ${result.artifacts.length} results and the report.` }) + (resolved.ocrFallback ? `\n${ocrFallbackMessage(resolved.ocrFallback)}` : ""));
         password = "";
       } catch (error) { status.setText(error instanceof Error ? error.message : String(error)); }
       finally { this.busy = false; button.setDisabled(false); }

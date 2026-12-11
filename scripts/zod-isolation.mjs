@@ -66,6 +66,32 @@ export function zodIsolationPlugin() {
   }
 }
 
+// zod's package.json declares "sideEffects": false. When kordoc (lazy engine, wrapped by lazy-modules)
+// and the MCP SDK (loaded at startup) share zod, esbuild then drops the init call that the startup
+// side needs and the SDK evaluates `custom()` before zod's classic schemas exist
+// ("Class2 is not a constructor", kordoc >= 4.25). Keep every zod file as side-effectful so init runs first.
+export function zodSideEffectsPlugin() {
+  return {
+    name: 'zod-side-effects',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, async (args) => {
+        if (args.pluginData?.zodSideEffects) return
+        const inZod = /[\\/]node_modules[\\/]zod[\\/]/.test(args.importer ?? '')
+        if (!inZod && !/^zod(?:\/|$)/.test(args.path)) return
+        const result = await build.resolve(args.path, {
+          kind: args.kind,
+          importer: args.importer,
+          namespace: args.namespace,
+          resolveDir: args.resolveDir,
+          pluginData: { zodSideEffects: true },
+        })
+        if (result.errors.length > 0) return result
+        return { ...result, sideEffects: true }
+      })
+    },
+  }
+}
+
 function countOccurrences(text, needle) {
   return text.split(needle).length - 1
 }
