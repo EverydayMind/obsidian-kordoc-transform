@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 const patterns = [
   ['eval', /(?<![\w$.])eval\s*\(/g],
   ['Function constructor', /(?<![\w$.])(?:new\s+)?Function\s*\(/g],
+  // src/safe-text-encoder.ts must replace it everywhere: a long Buffer string ends the Obsidian window.
+  ['native TextEncoder', /(?<![\w$.])new\s+TextEncoder\b/g],
   ['script element', /createElement\s*\(\s*["'`]script["'`]\s*\)/g],
 ];
 if (process.argv.length < 3) throw new Error('Supply at least one bundle path');

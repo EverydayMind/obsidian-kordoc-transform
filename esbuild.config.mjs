@@ -91,7 +91,8 @@ const ctx = await esbuild.context({
   // ESM 패키지를 CJS 로 인터롭
   mainFields: ["module", "main"],
   conditions: ["import", "node", "default"],
-  inject: ["src/model-dir.ts"],
+  // safe-text-encoder: 엔진과 의존성의 TextEncoder를 모두 안전한 것으로 바꾼다(긴 문자열에 창이 죽는 Electron 결함).
+  inject: ["src/model-dir.ts", "src/safe-text-encoder.ts"],
   define: {
     "__KORDOC_RUNTIME_DIRECTORY__": "undefined",
     "process.env.NODE_ENV": production ? '"production"' : '"development"',

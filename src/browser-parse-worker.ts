@@ -17,9 +17,11 @@ export class BrowserParseWorker {
   constructor(workerFile: string, startupTimeoutMs = 10_000) {
     const source = readFileSync(workerFile, "utf8");
     const engineFile = join(dirname(workerFile), "web-worker-engine.cjs");
+    // The OCR pack may carry an engine that still uses the browser encoder (see safe-text-encoder.ts).
+    const encoder = `self.TextEncoder = require("node:util").TextEncoder;\n`;
     // Module paths are local installed artifacts, encoded as JS string literals.
     const bridge = `const nativeRequire = require; require = (name) => name === 'node:worker_threads' ? { parentPort: { on: (event, fn) => { if (event === 'message') self.addEventListener('message', e => fn(e.data)); }, postMessage: value => self.postMessage(value) } } : name === './engine.cjs' ? nativeRequire(${JSON.stringify(engineFile)}) : nativeRequire(name);\n`;
-    this.url = URL.createObjectURL(new Blob([bridge, source, "\n;self.postMessage({__kordocWorkerReady:true});"], { type: "text/javascript" }));
+    this.url = URL.createObjectURL(new Blob([encoder, bridge, source, "\n;self.postMessage({__kordocWorkerReady:true});"], { type: "text/javascript" }));
     try {
       this.worker = new Worker(this.url);
     } catch (error) {
