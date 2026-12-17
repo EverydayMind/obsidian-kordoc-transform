@@ -3,6 +3,7 @@ import type { App, TFile } from "obsidian";
 import { parseOffline, preciseDocumentFormat, runDocumentTool, type ToolAction } from "./document-tools";
 import { normalizeKordocProviderPath } from "./verbex-contract";
 import { isAiPrivatePath } from "./ai-privacy";
+import { createHash } from "node:crypto";
 
 /**
  * Agent facade (agentinterop v1). An agent host discovers this object on the
@@ -144,7 +145,7 @@ function boundedLines(lines: string[], omittedLabel: string, locale: Locale): st
     if (size + line.length + 1 > PAGE_CHARS) break;
     kept.push(line); size += line.length + 1;
   }
-  if (kept.length < lines.length) kept.push(L({ ko: `… ${omittedLabel} ${lines.length - kept.length}개는 길이 제한으로 생략했다.`, en: `… ${lines.length - kept.length} ${omittedLabel} omitted due to the length limit.` }));
+  if (kept.length < lines.length) kept.push(L({ ko: `… ${omittedLabel} ${lines.length}개 중 ${kept.length}개 표시, ${lines.length - kept.length}개 생략.`, en: `… ${kept.length} of ${lines.length} ${omittedLabel} shown; ${lines.length - kept.length} omitted.` }));
   return kept.join("\n");
 }
 
@@ -231,9 +232,9 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
       const lines = [
         L({ ko: `문서 ${source.path} · 형식 ${format} · ${unitCount(result.pageCount ?? "?", sectionMode(result.metadata))} · 블록 ${result.blocks.length}개 · 표 ${tables}개 · 본문 ${result.markdown.length}자`, en: `Document ${source.path} · Format ${format} · ${unitCount(result.pageCount ?? "?", sectionMode(result.metadata))} · ${result.blocks.length} blocks · ${tables} tables · ${result.markdown.length} body characters` }),
         ...Object.entries(result.metadata ?? {}).filter(([, value]) => typeof value === "string" || typeof value === "number").map(([key, value]) => `${key}: ${clip(value, 200)}`),
-        ...(result.warnings?.length ? [L({ ko: `경고 ${result.warnings.length}건: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}`, en: `${result.warnings.length} warnings: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}` })] : []),
+        ...(result.warnings?.length ? [L({ ko: `경고 ${result.warnings.length}건${result.warnings.length > 5 ? " 중 5건 표시" : ""}: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}`, en: `${result.warnings.length} warnings${result.warnings.length > 5 ? " (5 shown)" : ""}: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}` })] : []),
         ...(outline.length ? [L({ ko: "개요:", en: "Outline:" }), ...outline.slice(0, MAX_LISTED).map((item) => L({ ko: `${"  ".repeat(Math.max(0, (item.level ?? 1) - 1))}- ${clip(item.text, 120)}${item.pageNumber ? ` (${item.pageNumber}쪽)` : ""}`, en: `${"  ".repeat(Math.max(0, (item.level ?? 1) - 1))}- ${clip(item.text, 120)}${item.pageNumber ? L({ ko: ` (${item.pageNumber}쪽)`, en: ` (page ${item.pageNumber})` }) : ""}` }))] : []),
-        ...(outline.length > MAX_LISTED ? [L({ ko: `… 개요 ${outline.length - MAX_LISTED}개 더 있음`, en: `… ${outline.length - MAX_LISTED} more outline items` })] : []),
+        ...(outline.length > MAX_LISTED ? [L({ ko: `… 개요 ${outline.length}개 중 ${MAX_LISTED}개 표시, ${outline.length - MAX_LISTED}개 더 있음`, en: `… ${MAX_LISTED} of ${outline.length} outline items shown; ${outline.length - MAX_LISTED} more` })] : []),
       ];
       return {
         content: [{ type: "text", text: lines.join("\n") }],
@@ -244,12 +245,15 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
     async read_document(args): Promise<AgentToolResult> {
       const source = await load(args.path);
       const range = typeof args.pages === "string" ? args.pages.trim() : "";
-      const binding = `${source.stamp}|${range}`;
+      const pathHash = createHash("sha256").update(source.path).digest("hex").slice(0, 32);
+      const binding = `${pathHash}|${source.stamp}|${range}`;
+      const restart = JSON.stringify({ path: source.path, ...(typeof args.pages === "string" ? { pages: args.pages } : {}) });
+      const stale = () => new ToolError("CURSOR_STALE", L({ ko: `cursor가 이 문서, 파일 상태 또는 pages와 맞지 않는다. 처음부터 읽으려면 cursor 없이 read_document를 호출한다: ${restart}`, en: `The cursor does not match this document, file state, or pages. To read from the beginning, call read_document without a cursor: ${restart}` }), true);
       let offset = 0;
       if (args.cursor !== undefined) {
         const [position, ...rest] = stringify(args.cursor).split(":");
         offset = Number.parseInt(position, 36);
-        if (!Number.isSafeInteger(offset) || offset < 0 || rest.join(":") !== binding) throw new ToolError("CURSOR_STALE", L({ ko: "cursor가 이 파일 상태나 pages와 맞지 않는다. pages를 처음과 같게 주거나 cursor 없이 다시 읽어라.", en: "The cursor does not match this file state or pages. Supply the original pages value or read again without a cursor." }), true);
+        if (!Number.isSafeInteger(offset) || offset < 0 || rest.join(":") !== binding) throw stale();
       }
       const document = await parse(source, range);
       const total = document.markdown.length;
@@ -281,10 +285,17 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
       if (index !== undefined) {
         const markdown = stringify(output.artifacts.find((artifact) => artifact.extension === "md")?.data ?? "");
         const cut = markdown.length > PAGE_CHARS;
+        let guidance = "";
+        if (cut) {
+          const page = tables[0]?.page ?? tables[0]?.pageNumber;
+          const document = Number.isSafeInteger(page) && page! > 0 ? await parse(source, args.pages).catch(() => undefined) : undefined;
+          const knownPage = document && !document.sectionMode && page! <= document.pageCount ? page : undefined;
+          guidance = knownPage
+            ? L({ ko: `… 표 ${index}은 ${PAGE_CHARS}자에서 잘렸다. read_document에 같은 path와 pages="${knownPage}"를 주고, 결과에 cursor가 있으면 같은 pages와 함께 사용해 계속 읽을 수 있다.`, en: `… Table ${index} was truncated at ${PAGE_CHARS} characters. Call read_document with the same path and pages="${knownPage}"; if a cursor is returned, continue with that cursor and the same pages.` })
+            : L({ ko: `… 표 ${index}은 ${PAGE_CHARS}자에서 잘렸다. 표의 쪽을 확인할 수 없다.`, en: `… Table ${index} was truncated at ${PAGE_CHARS} characters. Its page could not be confirmed.` });
+        }
         return {
-          content: [{ type: "text", text: L({ ko: `문서 ${source.path} · 표 ${index}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n… 표가 길어 ${PAGE_CHARS}자에서 끊었다. 나머지는 read_document의 pages로 그 쪽을 읽어라.` : markdown}`, en: `Document ${source.path} · Table ${index}
-${cut ? L({ ko: `${markdown.slice(0, PAGE_CHARS)}\n… 표가 길어 ${PAGE_CHARS}자에서 끊었다. 나머지는 read_document의 pages로 그 쪽을 읽어라.`, en: `${markdown.slice(0, PAGE_CHARS)}
-… Table truncated at ${PAGE_CHARS} characters. Read that page using read_document with pages for the remainder.` }) : markdown}` }) }],
+          content: [{ type: "text", text: L({ ko: `문서 ${source.path} · 표 ${index}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}`, en: `Document ${source.path} · Table ${index}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}` }) }],
           structuredContent: { table: index, characters: markdown.length, complete: !cut },
           _meta: resource(source),
         };

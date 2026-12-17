@@ -4,7 +4,7 @@
 
 Convert Korean office documents to Markdown notes inside Obsidian Desktop, preview and edit HWPX, and export Markdown back to HWPX. Everything runs locally and offline; the conversion engine is bundled.
 
-The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.77).
+The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.78).
 
 ## Features
 
@@ -57,7 +57,7 @@ What this gives you:
 - **No coupling between plugins.** The provider is a plain object on the plugin instance. This plugin does not import or depend on any agent plugin, and it works the same when none is installed.
 - **Everything stays local.** A tool call is an in-process function call inside Obsidian. There is no server to start, no port to open and no network request.
 - **You stay in control.** A host shows a plugin's tools to the model only after you approve them. Each tool declares its effect (all `read` here), so the host knows that none of these tools changes a file.
-- **A short tool list for the model.** Keywords and groups let a host offer a tool only when the request is about it, which matters for small models.
+- **A short tool list for the model.** Keywords and groups let a host offer a tool only when the request is about it.
 
 **Verbex** is currently the only agent host that implements agentinterop v1: [EverydayMind/obsidian-verbex](https://github.com/EverydayMind/obsidian-verbex).
 

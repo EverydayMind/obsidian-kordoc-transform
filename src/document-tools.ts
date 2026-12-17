@@ -56,7 +56,7 @@ export function offlineParseOptions(input: unknown = {}): ParseOptions {
   if (typeof raw.formulaOcr === "boolean") options.formulaOcr = raw.formulaOcr;
   for (const key of PARSE_BOOLEAN_OPTIONS) if (typeof raw[key] === "boolean") options[key] = raw[key];
   if (typeof raw.pages === "string" && raw.pages.trim()) {
-    if (!/^\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*$/.test(raw.pages.trim())) throw new Error(L({ ko: "쪽 범위는 1-3 또는 1,3,5-7 형식으로 입력하세요.", en: "Enter a page range such as 1-3 or 1,3,5-7." }));
+    if (!/^\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*$/.test(raw.pages.trim())) throw new Error(L({ ko: `쪽 범위는 1-3 또는 1,3,5-7 형식으로 입력하세요. 받은 값: ${JSON.stringify(raw.pages.slice(0, 64))}${raw.pages.length > 64 ? "…" : ""}`, en: `Enter a page range such as 1-3 or 1,3,5-7. Received: ${JSON.stringify(raw.pages.slice(0, 64))}${raw.pages.length > 64 ? "…" : ""}` }));
     options.pages = raw.pages.trim();
   }
   if (Array.isArray(raw.pages) && raw.pages.every((n) => Number.isInteger(n) && n > 0)) options.pages = raw.pages;
