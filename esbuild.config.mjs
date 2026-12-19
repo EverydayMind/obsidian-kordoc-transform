@@ -27,7 +27,7 @@ const nativeLoader = {
 // "module" 셰임 경로 (cfb 동적 require 를 번들에 포함시키기 위함 — module-shim.ts 참고).
 const moduleShim = fileURLToPath(new URL("./src/module-shim.ts", import.meta.url));
 
-const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replaceAll("*/", "* /");
+const notices = readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replace(/\r\n/g, "\n").replaceAll("*/", "* /");
 const banner = `/*!\n${notices}\n*/\n/*
 KorDoc 문서 변환기 — kordoc ${VERSION} 기반 Obsidian 플러그인.
 이 파일은 esbuild로 번들된 결과물입니다. 직접 수정하지 마세요. (src/main.ts 수정 후 빌드)

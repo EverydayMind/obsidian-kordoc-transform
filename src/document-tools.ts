@@ -16,6 +16,7 @@ import { preprocessObsidianMarkdown, stripFrontmatter } from "./export-utils";
 import { guardZipInput } from "./zip-input-guard";
 import { requireRuntimePack } from "./runtime-paths";
 import { withPrintedOcr } from "./ocr-options";
+import type { TableOrigin, TableSource } from "./result-model";
 
 export function createToolActions(locale: Locale = getLocale()) {
  const L = <T>(values: {ko:T;en:T}):T => values[locale];
@@ -98,7 +99,11 @@ export async function parseOffline(buffer: ArrayBuffer, options: ParseOptions = 
   buffer = buffer.slice(0);
   await guardZipInput(buffer);
   const result = await parse(buffer, withPrintedOcr(offlineParseOptions(options)));
-  if (!result.success) throw new Error(`${result.error}${result.code ? ` (${result.code})` : ""}`);
+  if (!result.success) {
+    const error = new Error(`${result.error}${result.code ? ` (${result.code})` : ""}`) as Error & { code?: string };
+    error.code = result.code;
+    throw error;
+  }
   return result;
 }
 
@@ -112,7 +117,10 @@ export function cropRegionSvg(svg: string, b: PageBBox): string {
     .replace(/>$/, ` viewBox="${b.x} ${b.y} ${b.width} ${b.height}" width="${b.width}pt" height="${b.height}pt">`));
 }
 
-export async function runDocumentTool(request: ToolRequest): Promise<ToolResult> {
+export async function runDocumentTool(
+  request: ToolRequest,
+  onTables?: (tables: readonly TableSource[], firstIndex: number, origin: TableOrigin) => void,
+): Promise<ToolResult> {
   request = { ...request, buffer: request.buffer?.slice(0), second: request.second?.slice(0) };
   if (request.buffer) await guardZipInput(request.buffer);
   if (request.second) await guardZipInput(request.second);
@@ -256,16 +264,18 @@ ${result.skipped.map((s) => s.reason).join("\n")}` }));
         }
         case "tables": {
           classifyTableTree(parsed.blocks);
-          let tables: Array<{ table?: import("./engine").IRTable }> = collectTableBlocks(parsed.blocks).map((block, i) => ({ id: `tbl-${i + 1}`, table: block.table, page: block.pageNumber }));
+          let tables: TableSource[] = collectTableBlocks(parsed.blocks).map((block, i) => ({ id: `tbl-${i + 1}`, table: block.table, page: block.pageNumber }));
           const format = await preciseDocumentFormat(bytes());
           // Engine extractTables reparses without caller options; use it only for whole, unencrypted documents.
-          if ((format === "hwpx" || format === "hwp") && !options.password && !options.pages) tables = await extractTables(bytes(), { policy: "none" });
+          const useExtractTables = (format === "hwpx" || format === "hwp") && !options.password && !options.pages;
+          if (useExtractTables) tables = await extractTables(bytes(), { policy: "none" });
           if (request.tableIndex !== undefined) {
             if (!Number.isInteger(request.tableIndex) || request.tableIndex < 1 || request.tableIndex > tables.length) throw new Error(L({ ko: `표 순번은 1~${tables.length} 범위여야 합니다.`, en: `Table index must be in the range 1–${tables.length}.` }));
             tables = [tables[request.tableIndex - 1]];
           }
           json(artifactName("table"), tables);
           add(artifactName("table"), "md", blocksToMarkdown(tables.map((t) => ({ type: "table", table: t.table }))));
+          onTables?.(tables, request.tableIndex ?? 1, useExtractTables ? "extractTables" : "collectTableBlocks");
           report = { tables: tables.length }; break;
         }
       }

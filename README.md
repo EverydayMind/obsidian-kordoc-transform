@@ -4,7 +4,7 @@
 
 Convert Korean office documents to Markdown notes inside Obsidian Desktop, preview and edit HWPX, and export Markdown back to HWPX. Everything runs locally and offline; the conversion engine is bundled.
 
-The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.78).
+The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.79).
 
 ## Features
 
@@ -32,7 +32,12 @@ Commands (command palette):
 - Open document tools
 - Start or stop the local MCP server (shows connection details)
 
-You can also right-click a supported file in the file explorer. Settings cover the output folders, image extraction, frontmatter, overwrite rules, output format, page range, HWPX export options, folder auto-conversion, a completion webhook and OCR.
+You can also right-click a supported file in the file explorer or in a Markdown note:
+
+- **Check notation** and **Extract tables** show results in a right-sidebar panel first. Select exactly two documents in the file explorer to **Compare two documents**. The panel can run again, copy the whole result, or save it as a note (the same files as **Run and save results** in the document tools dialog). In a Markdown note, a finding jumps to its line while the note is unchanged since the check.
+- **HWPX preview**, **Open document tools**, **Convert to Markdown**, and **Export to HWPX**. When HWPX Exporter is enabled, its own export item is used and this plugin's **Export to HWPX** menu item is hidden; the command stays.
+
+Settings cover the output folders, image extraction, frontmatter, overwrite rules, output format, page range, HWPX export options, folder auto-conversion, a completion webhook and OCR.
 
 ## OCR add-on
 

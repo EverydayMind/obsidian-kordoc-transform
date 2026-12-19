@@ -5,6 +5,8 @@ import { ocrFallbackMessage, type ResolvedParseOptions } from "./ocr-fallback";
 import { createToolActions, parseValues, runDocumentTool, jsonStringify, type ToolAction, type ToolRequest, type ToolResult } from "./document-tools";
 import { EMBEDDED_TEMPLATES } from "./template-data";
 import { templateSample, templateTitle } from './template-locale';
+import { isResultAction } from "./result-model";
+import type { ResultTarget } from "./result-view";
 
 export interface ToolModalHost {
   app: App;
@@ -13,11 +15,24 @@ export interface ToolModalHost {
   resolveParseOptions(): ResolvedParseOptions;
   prepareGeneration(source: string, sourcePath?: string): Promise<{ markdown: string; options: MarkdownToHwpxOptions }>;
   saveToolResult(name: string, action: ToolAction, result: ToolResult): Promise<unknown>;
+  openResultView(target: ResultTarget, password?: string): Promise<void>;
 }
 const DOCUMENT_EXTENSIONS = "hwp,hwpx,hwpml,hml,pdf,xls,xlsx,docx,pptx,md";
 
-export function askPassword(app: App): Promise<string | null> {
+export async function readToolPath(app: App, path: string, editorText?: string): Promise<{ name: string; buffer: ArrayBuffer; markdown?: string }> {
+  const file = app.vault.getAbstractFileByPath(path.trim());
+  if (!(file instanceof TFile)) throw new Error(L({ ko: `볼트에서 파일을 찾지 못했습니다: ${path}`, en: `File not found in the vault: ${path}` }));
+  let markdown: string | undefined;
+  if (file.extension.toLowerCase() === "md") {
+    const active = app.workspace.activeEditor;
+    markdown = editorText ?? (active?.file?.path === file.path && active.editor ? active.editor.getValue() : await app.vault.read(file));
+  }
+  return { name: file.name, buffer: await app.vault.readBinary(file), markdown };
+}
+
+export function askPassword(app: App, signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
+    if (signal?.aborted) { resolve(null); return; }
     class PasswordModal extends Modal {
       private submitted = false;
       onOpen() {
@@ -32,9 +47,16 @@ export function askPassword(app: App): Promise<string | null> {
         input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
         input.focus();
       }
-      onClose() { this.contentEl.empty(); if (!this.submitted) resolve(null); }
+      onClose() {
+        signal?.removeEventListener("abort", close);
+        this.contentEl.empty();
+        if (!this.submitted) resolve(null);
+      }
     }
-    new PasswordModal(app).open();
+    const modal = new PasswordModal(app);
+    const close = () => modal.close();
+    signal?.addEventListener("abort", close, { once: true });
+    modal.open();
   });
 }
 
@@ -64,14 +86,7 @@ export class DocumentToolsModal extends Modal {
   }
 
   private async readPath(path: string): Promise<{ name: string; buffer: ArrayBuffer; markdown?: string }> {
-    const file = this.app.vault.getAbstractFileByPath(path.trim());
-    if (!(file instanceof TFile)) throw new Error(L({ ko: `볼트에서 파일을 찾지 못했습니다: ${path}`, en: `File not found in the vault: ${path}` }));
-    let markdown: string | undefined;
-    if (file.extension === "md") {
-      const active = this.app.workspace.activeEditor;
-      markdown = active?.file?.path === file.path && active.editor ? active.editor.getValue() : await this.app.vault.read(file);
-    }
-    return { name: file.name, buffer: await this.app.vault.readBinary(file), markdown };
+    return readToolPath(this.app, path);
   }
 
   private draw(): void {
@@ -153,7 +168,25 @@ export class DocumentToolsModal extends Modal {
       this.contentEl.createEl("p", { text: L({ ko: "텍스트 영역을 마스킹합니다. 결과는 공개 전에 확인하세요. 이미지 속 글자는 인식하지 않습니다.", en: "Masks text regions. Review the result before publishing. Does not recognize text in images." }) });
     }
     const status = this.contentEl.createDiv({ cls: "kordoc-tool-status", attr: { role: "status" } });
-    new Setting(this.contentEl).addButton((button) => button.setButtonText(L({ ko: "실행하고 결과 저장", en: "Run and save results" })).setCta().onClick(async () => {
+    const buttons = new Setting(this.contentEl);
+    const action = this.action;
+    const showResult = isResultAction(action);
+    if (showResult) buttons.addButton((button) => button.setButtonText(L({ ko: "결과 보기", en: "View results" })).setCta().onClick(() => {
+      if (this.busy) return;
+      const target: ResultTarget = {
+        action,
+        paths: [this.external ? "" : this.path.trim(), ...(action === "compare" ? [secondPath.trim()] : [])],
+        external: this.external,
+        pages,
+        tableIndex: tableIndex.trim() ? Number(tableIndex) : undefined,
+      };
+      const openingPassword = password;
+      password = "";
+      this.close();
+      void this.host.openResultView(target, openingPassword);
+    }));
+    buttons.addButton((button) => (showResult ? button : button.setCta())
+      .setButtonText(L({ ko: "실행하고 결과 저장", en: "Run and save results" })).onClick(async () => {
       if (this.busy) return;
       this.busy = true; button.setDisabled(true); status.setText(L({ ko: "처리 중…", en: "Processing…" }));
       try {

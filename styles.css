@@ -262,3 +262,52 @@
 .kordoc-import-target .setting-item-control > input { min-width: 16rem; max-width: 100%; }
 .kordoc-import-files { color: var(--text-muted); font-size: 0.9em; word-break: break-all; }
 .kordoc-import-preview { padding: 0.5rem 0; color: var(--text-accent); word-break: break-all; }
+
+.kordoc-result-view {
+  padding: var(--size-4-3);
+  overflow-wrap: anywhere;
+}
+
+.kordoc-result-targets,
+.kordoc-result-status {
+  color: var(--text-muted);
+}
+
+.kordoc-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-block: var(--size-4-3);
+}
+
+.kordoc-result-view details {
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.kordoc-result-view summary {
+  cursor: pointer;
+  padding-block: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+.kordoc-result-rows {
+  padding-inline-start: var(--size-4-2);
+  padding-block-end: var(--size-4-2);
+}
+
+.kordoc-result-finding {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: var(--size-4-1);
+  text-align: start;
+  white-space: normal;
+}
+
+.kordoc-result-comparison + .kordoc-result-comparison {
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.kordoc-result-table {
+  overflow-x: auto;
+}

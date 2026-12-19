@@ -1,5 +1,6 @@
 import { artifactName } from "./artifact-formats";
 import { withoutUnknownPageCount } from "./page-count";
+import { canCheckNotation, canCompareDocuments, canExtractTables, showHwpxExport } from "./menu-targets";
 import { L, initLocale } from "./locale";
 import {
   App,
@@ -12,9 +13,11 @@ import {
   TFolder,
   normalizePath,
   requestUrl,
+  requireApiVersion,
   Menu,
   Modal,
   type EventRef,
+  type WorkspaceLeaf,
 } from "obsidian";
 import { resolve } from "node:path";
 import { configureEngineDirectory, workerPath } from "./engine-loader";
@@ -70,6 +73,12 @@ import { KordocProviderService } from "./verbex-provider";
 import { KordocVerbexRegistrationManager } from "./verbex-adapter";
 import { hostAdvertisesCapabilities, gateIndexTextVersion } from "./host-advertisement";
 import { AGENT_CAPABILITY_PROVIDER, PROVIDERS_CHANGED_EVENT, createAgentProvider, type AgentCapabilityProvider } from "./agent-provider";
+import { orderComparison } from "./result-model";
+import { KordocResultView, RESULT_VIEW_TYPE, type ResultTarget } from "./result-view";
+
+function exporterEnabled(app: App): boolean {
+  return !!(app as unknown as { plugins?: { getPlugin?: (id: string) => unknown } }).plugins?.getPlugin?.("md-to-hwpx");
+}
 
 /** kordoc 가 처리할 수 있는 입력 확장자 (소문자, 점 제외) */
 const SUPPORTED_EXTENSIONS = [
@@ -182,6 +191,8 @@ export default class KordocImporterPlugin extends Plugin {
   private localMcp?: LocalMcpServer;
   private unloading = false;
   private ocrFallbackNoticeAt = 0;
+  private resultOpening = 0;
+  private resultLeafOpening?: Promise<WorkspaceLeaf | null>;
 
   async onload() {
     initLocale(() => moment.locale());
@@ -263,6 +274,7 @@ export default class KordocImporterPlugin extends Plugin {
         canOverwrite: () => this.settings.hwpxEditOverwrite,
       }),
     );
+    this.registerView(RESULT_VIEW_TYPE, (leaf) => new KordocResultView(leaf, this));
 
     // 리본 아이콘 — 외부 파일 선택 변환
     this.addRibbonIcon("file-input", L({ ko: "KorDoc: 외부 문서 변환", en: "KorDoc: Convert external documents" }), () => {
@@ -327,27 +339,36 @@ export default class KordocImporterPlugin extends Plugin {
     // 파일 탐색기 우클릭 메뉴 — 볼트 내 파일 변환
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu: Menu, file) => {
-        if (file instanceof TFile && file.extension.toLowerCase() === "hwpx") {
+        if (!(file instanceof TFile)) return;
+        if (canCheckNotation(file.extension)) {
+          menu.addItem((item) => item.setTitle(L({ ko: "표기 점검", en: "Check notation" })).setIcon("file-check")
+            .onClick(() => void this.openResultView({ action: "lint", paths: [file.path] })));
+        }
+        if (canExtractTables(file.extension)) {
+          menu.addItem((item) => item.setTitle(L({ ko: "표 꺼내기", en: "Extract tables" })).setIcon("table")
+            .onClick(() => void this.openResultView({ action: "tables", paths: [file.path] })));
+        }
+        if (file.extension.toLowerCase() === "hwpx") {
           menu.addItem((item) => {
             item
-              .setTitle(L({ ko: "KorDoc: HWPX 미리보기", en: "KorDoc: HWPX preview" }))
+              .setTitle(L({ ko: "HWPX 미리보기", en: "HWPX preview" }))
               .setIcon("layout-dashboard")
               .onClick(() => void this.openHwpxPreview(file));
           });
         }
-        if (file instanceof TFile && this.isSupported(file)) {
-          menu.addItem((item) => item.setTitle(L({ ko: "KorDoc: 문서 도구", en: "KorDoc: Document tools" })).setIcon("wrench").onClick(() => new DocumentToolsModal(this, "json", file).open()));
+        if (this.isSupported(file)) {
+          menu.addItem((item) => item.setTitle(L({ ko: "문서 도구 열기", en: "Open document tools" })).setIcon("wrench").onClick(() => new DocumentToolsModal(this, "json", file).open()));
           menu.addItem((item) => {
             item
-              .setTitle(L({ ko: "KorDoc: 마크다운으로 변환", en: "KorDoc: Convert to Markdown" }))
+              .setTitle(L({ ko: "Markdown으로 변환", en: "Convert to Markdown" }))
               .setIcon("file-input")
               .onClick(() => this.convertVaultFile(file));
           });
         }
-        if (file instanceof TFile && isMarkdownFilename(file.name)) {
+        if (showHwpxExport(file.extension, exporterEnabled(this.app))) {
           menu.addItem((item) => {
             item
-              .setTitle(L({ ko: "KorDoc: HWPX로 내보내기", en: "KorDoc: Export to HWPX" }))
+              .setTitle(L({ ko: "HWPX로 내보내기", en: "Export to HWPX" }))
               .setIcon("file-output")
               .onClick(() => void this.exportMarkdownFile(file));
           });
@@ -355,14 +376,32 @@ export default class KordocImporterPlugin extends Plugin {
       })
     );
 
+    // The multi-select file menu exists from Obsidian 1.4.10; older apps compare through the document tools window.
+    if (requireApiVersion("1.4.10")) {
+      this.registerEvent(
+        this.app.workspace.on("files-menu", (menu, files) => {
+          const documents = files.filter((file): file is TFile => file instanceof TFile);
+          if (documents.length !== files.length || !canCompareDocuments(documents.map((file) => file.extension))) return;
+          menu.addItem((item) => item.setTitle(L({ ko: "두 문서 비교", en: "Compare two documents" })).setIcon("files")
+            .onClick(() => {
+              const [oldFile, newFile] = orderComparison(documents[0], documents[1]);
+              void this.openResultView({ action: "compare", paths: [oldFile.path, newFile.path] });
+            }));
+        }),
+      );
+    }
+
     // 에디터 우클릭 메뉴 — 선택 영역이 아닌 현재 편집기 전체를 내보냄
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, info) => {
         const file = info.file;
-        if (!file || !isMarkdownFilename(file.name)) return;
+        if (!file || file.extension.toLowerCase() !== "md") return;
+        menu.addItem((item) => item.setTitle(L({ ko: "표기 점검", en: "Check notation" })).setIcon("file-check")
+          .onClick(() => void this.openResultView({ action: "lint", paths: [file.path] }, undefined, editor.getValue())));
+        if (!showHwpxExport(file.extension, exporterEnabled(this.app))) return;
         menu.addItem((item) => {
           item
-            .setTitle(L({ ko: "KorDoc: HWPX로 내보내기", en: "KorDoc: Export to HWPX" }))
+            .setTitle(L({ ko: "HWPX로 내보내기", en: "Export to HWPX" }))
             .setIcon("file-output")
             .onClick(() =>
               void this.exportMarkdownFile(file, editor?.getValue())
@@ -376,6 +415,10 @@ export default class KordocImporterPlugin extends Plugin {
 
   onunload() {
     this.unloading = true;
+    this.resultOpening++;
+    for (const { view } of this.app.workspace.getLeavesOfType(RESULT_VIEW_TYPE)) {
+      if (view instanceof KordocResultView) view.invalidate();
+    }
     clearLoadedStyleTextCache();
     this.agentProvider?.dispose();
     this.agentProvider = undefined;
@@ -433,6 +476,40 @@ export default class KordocImporterPlugin extends Plugin {
 
   private async openHwpxPreview(file: TFile, newLeaf: "tab" | false = false): Promise<void> {
     await this.app.workspace.getLeaf(newLeaf).setViewState({ type: HWPX_VIEW_TYPE, state: { file: file.path }, active: true });
+  }
+
+  async openResultView(target: ResultTarget, password?: string, editorText?: string): Promise<void> {
+    if (this.unloading) return;
+    const workspace = this.app.workspace;
+    const opening = ++this.resultOpening;
+    const active = workspace.activeEditor;
+    if (!target.external && target.action === "lint" && active?.file?.path === target.paths[0]) {
+      editorText ??= active.editor?.getValue();
+    }
+    try {
+      let leaf = workspace.getLeavesOfType(RESULT_VIEW_TYPE)[0];
+      if (!leaf || this.resultLeafOpening) {
+        this.resultLeafOpening ??= (async () => {
+          const right = workspace.getRightLeaf(false);
+          if (right) await right.setViewState({ type: RESULT_VIEW_TYPE });
+          return right;
+        })().finally(() => { this.resultLeafOpening = undefined; });
+        const right = await this.resultLeafOpening;
+        if (opening !== this.resultOpening) return;
+        if (!right) throw new Error(L({ ko: "오른쪽 사이드바를 열 수 없습니다.", en: "Could not open the right sidebar." }));
+        leaf = right;
+      }
+      // Deferred views exist from Obsidian 1.7.2; an older app has already loaded the view.
+      if (!(leaf.view instanceof KordocResultView) && requireApiVersion("1.7.2")) await leaf.loadIfDeferred();
+      if (opening !== this.resultOpening) return;
+      if (!(leaf.view instanceof KordocResultView)) throw new Error(L({ ko: "결과 보기를 열 수 없습니다.", en: "Could not open the results view." }));
+      leaf.view.show(target, password, editorText);
+      password = undefined;
+      if (requireApiVersion("1.7.2")) await workspace.revealLeaf(leaf);
+      else workspace.setActiveLeaf(leaf, { focus: true });
+    } catch (error) {
+      if (opening === this.resultOpening) new Notice(error instanceof Error ? error.message : String(error));
+    }
   }
 
   parseOptions(): ParseOptions { return offlineParseOptions(this.settings.parseConfig); }
@@ -528,7 +605,10 @@ ${jsonStringify(result.report)}
     new Notice(L({ ko: `✅ ${TOOL_ACTIONS[action]} 완료: ${reportPath}`, en: `✅ ${TOOL_ACTIONS[action]} complete: ${reportPath}` }), 6000);
     if (this.settings.openAfterConvert) {
       const reportFile = this.app.vault.getAbstractFileByPath(reportPath);
-      if (reportFile instanceof TFile) await this.app.workspace.getLeaf(false).openFile(reportFile);
+      if (reportFile instanceof TFile) {
+        try { await this.app.workspace.getLeaf(false).openFile(reportFile); }
+        catch (error) { new Notice(L({ ko: `보고서를 열지 못했습니다: ${String(error)}`, en: `Could not open the report: ${String(error)}` })); }
+      }
     }
     return { paths, reportPath };
   }
