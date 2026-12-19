@@ -500,7 +500,8 @@ export default class KordocImporterPlugin extends Plugin {
         leaf = right;
       }
       // Deferred views exist from Obsidian 1.7.2; an older app has already loaded the view.
-      if (!(leaf.view instanceof KordocResultView) && requireApiVersion("1.7.2")) await leaf.loadIfDeferred();
+      // The version check stays leftmost: the review bot's lint (eslint-plugin-obsidianmd 0.4.x) reads only the left of && as a guard.
+      if (requireApiVersion("1.7.2") && !(leaf.view instanceof KordocResultView)) await leaf.loadIfDeferred();
       if (opening !== this.resultOpening) return;
       if (!(leaf.view instanceof KordocResultView)) throw new Error(L({ ko: "결과 보기를 열 수 없습니다.", en: "Could not open the results view." }));
       leaf.view.show(target, password, editorText);
