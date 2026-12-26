@@ -1,6 +1,6 @@
 import { L, getLocale, type Locale } from "./locale";
 import type { App, TFile } from "obsidian";
-import { parseOffline, preciseDocumentFormat, runDocumentTool, type ToolAction } from "./document-tools";
+import { parseOffline, preciseDocumentFormat, runDocumentTool, type TableNeighbours, type ToolAction } from "./document-tools";
 import { normalizeKordocProviderPath } from "./verbex-contract";
 import { isAiPrivatePath } from "./ai-privacy";
 import { createHash } from "node:crypto";
@@ -219,6 +219,15 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
     } catch (error) { throw new ToolError("TOOL_FAILED", error instanceof Error ? error.message : String(error)); }
   };
 
+  /** A list over several pages often comes as several tables with the same first row. */
+  const otherTables = (total: number, same: TableNeighbours["sameFirstRow"], ranged: boolean): string => {
+    if (total < 2) return "";
+    const where = ranged ? L({ ko: "이 쪽 범위의", en: "This page range has" }) : L({ ko: "이 문서의", en: "This document has" });
+    if (!same.length) return L({ ko: `\n${where} 표는 모두 ${total}개이고, 위는 그중 하나다. table 없이 부르면 목록이 나온다.`, en: `\n${where} ${total} tables; the one above is one of them. Call without table for the list.` });
+    const listed = same.slice(0, 5).map(({ index, page, rows }) => L({ ko: `표 ${index}(${page ? `${page}쪽, ` : ""}${rows}행)`, en: `table ${index} (${page ? `page ${page}, ` : ""}${rows} rows)` })).join(", ") + (same.length > 5 ? L({ ko: ` 등 ${same.length}개`, en: ` and ${same.length - 5} more` }) : "");
+    return L({ ko: `\n${where} 표는 모두 ${total}개다. 첫 행이 같은 표가 더 있다: ${listed}. 쪽이 나뉘며 갈라진 한 목록일 수 있으니, 전체가 필요하면 같은 path에 table=${same[0].index}을 주어 함께 읽는다.`, en: `\n${where} ${total} tables. Others begin with the same row: ${listed}. They may be one list split over pages; to read all of it, call again with the same path and table=${same[0].index}.` });
+  };
+
   const handlers: Record<string, (args: JsonObject) => Promise<AgentToolResult>> = {
     async get_document_info(args): Promise<AgentToolResult> {
       const source = await load(args.path);
@@ -294,9 +303,11 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
             ? L({ ko: `… 표 ${index}은 ${PAGE_CHARS}자에서 잘렸다. read_document에 같은 path와 pages="${knownPage}"를 주고, 결과에 cursor가 있으면 같은 pages와 함께 사용해 계속 읽을 수 있다.`, en: `… Table ${index} was truncated at ${PAGE_CHARS} characters. Call read_document with the same path and pages="${knownPage}"; if a cursor is returned, continue with that cursor and the same pages.` })
             : L({ ko: `… 표 ${index}은 ${PAGE_CHARS}자에서 잘렸다. 표의 쪽을 확인할 수 없다.`, en: `… Table ${index} was truncated at ${PAGE_CHARS} characters. Its page could not be confirmed.` });
         }
+        const { total = 1, sameFirstRow = [] } = (output.result ?? {}) as Partial<TableNeighbours>;
+        const others = otherTables(total, sameFirstRow, typeof args.pages === "string" && args.pages.trim() !== "");
         return {
-          content: [{ type: "text", text: L({ ko: `문서 ${source.path} · 표 ${index}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}`, en: `Document ${source.path} · Table ${index}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}` }) }],
-          structuredContent: { table: index, characters: markdown.length, complete: !cut },
+          content: [{ type: "text", text: L({ ko: `문서 ${source.path} · 표 ${index}${total > 1 ? ` (모두 ${total}개)` : ""}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}${others}`, en: `Document ${source.path} · Table ${index}${total > 1 ? ` of ${total}` : ""}\n${cut ? `${markdown.slice(0, PAGE_CHARS)}\n${guidance}` : markdown}${others}` }) }],
+          structuredContent: { table: index, tables: total, characters: markdown.length, complete: !cut },
           _meta: resource(source),
         };
       }
@@ -362,7 +373,7 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
         ...gongmun.map((issue) => line(L({ ko: "표기", en: "Notation" }), issue)), ...munche.map((issue) => line(L({ ko: "문체", en: "Style" }), issue)),
       ];
       return {
-        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 형식 ${format}${structure ? ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}` : " · 구조 검사는 HWPX만 한다"} · 표기 ${gongmun.length}건 · 문체 ${munche.length}건`, en: `Document ${source.path} · Format ${format}${structure ? L({ ko: ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}`, en: ` · HWPX structure ${structure.ok ? L({ ko: "정상", en: "valid" }) : L({ ko: "문제 있음", en: "has issues" })}` }) : L({ ko: " · 구조 검사는 HWPX만 한다", en: " · Structure validation is available for HWPX only" })} · ${gongmun.length} notation issues · ${munche.length} style issues` }), bounded(lines, L({ ko: "항목", en: "items" }))].filter(Boolean).join("\n") }],
+        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 형식 ${format}${structure ? ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}` : " · 구조 검사는 HWPX만 한다"} · 표기 ${gongmun.length}건 · 문체 ${munche.length}건`, en: `Document ${source.path} · Format ${format}${structure ? L({ ko: ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}`, en: ` · HWPX structure ${structure.ok ? L({ ko: "정상", en: "valid" }) : L({ ko: "문제 있음", en: "has issues" })}` }) : L({ ko: " · 구조 검사는 HWPX만 한다", en: " · Structure validation is available for HWPX only" })} · ${gongmun.length} notation issues · ${munche.length} style issues` }), bounded(lines, L({ ko: "항목", en: "items" })), /^hwp/.test(format) ? L({ ko: "저장된 파일을 검사했다. 문서 편집기에서 고치고 아직 저장하지 않은 내용은 들어 있지 않다.", en: "This checked the saved file. Changes made in a document editor and not saved yet are not in it." }) : ""].filter(Boolean).join("\n") }],
         structuredContent: { format, ...(structure ? { structureOk: structure.ok === true, structureIssues: structure.issues?.length ?? 0 } : {}), notation: gongmun.length, style: munche.length },
         _meta: resource(source),
       };

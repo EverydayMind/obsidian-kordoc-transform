@@ -117,6 +117,21 @@ export function cropRegionSvg(svg: string, b: PageBBox): string {
     .replace(/>$/, ` viewBox="${b.x} ${b.y} ${b.width} ${b.height}" width="${b.width}pt" height="${b.height}pt">`));
 }
 
+/** What a reader of one table cannot see: how many there are, and which others begin with the same row. */
+export type TableNeighbours = { total: number; sameFirstRow: Array<{ index: number; page?: number; rows: number }> };
+function tableNeighbours(tables: readonly TableSource[], index: number): TableNeighbours {
+  const firstRow = (source: TableSource): string => {
+    const cells = (source.table?.cells[0] ?? []).map((cell) => cell.text.replace(/\s+/g, " ").trim());
+    return cells.filter(Boolean).length > 1 ? cells.join("\n") : "";
+  };
+  const wanted = firstRow(tables[index - 1]);
+  return {
+    total: tables.length,
+    sameFirstRow: tables.flatMap((source, i) => wanted && i !== index - 1 && firstRow(source) === wanted
+      ? [{ index: i + 1, ...(source.page ? { page: source.page } : {}), rows: source.table?.rows ?? 0 }] : []),
+  };
+}
+
 export async function runDocumentTool(
   request: ToolRequest,
   onTables?: (tables: readonly TableSource[], firstIndex: number, origin: TableOrigin) => void,
@@ -269,14 +284,16 @@ ${result.skipped.map((s) => s.reason).join("\n")}` }));
           // Engine extractTables reparses without caller options; use it only for whole, unencrypted documents.
           const useExtractTables = (format === "hwpx" || format === "hwp") && !options.password && !options.pages;
           if (useExtractTables) tables = await extractTables(bytes(), { policy: "none" });
+          let neighbours: TableNeighbours | undefined;
           if (request.tableIndex !== undefined) {
             if (!Number.isInteger(request.tableIndex) || request.tableIndex < 1 || request.tableIndex > tables.length) throw new Error(L({ ko: `표 순번은 1~${tables.length} 범위여야 합니다.`, en: `Table index must be in the range 1–${tables.length}.` }));
+            neighbours = tableNeighbours(tables, request.tableIndex);
             tables = [tables[request.tableIndex - 1]];
           }
           json(artifactName("table"), tables);
           add(artifactName("table"), "md", blocksToMarkdown(tables.map((t) => ({ type: "table", table: t.table }))));
           onTables?.(tables, request.tableIndex ?? 1, useExtractTables ? "extractTables" : "collectTableBlocks");
-          report = { tables: tables.length }; break;
+          report = { tables: tables.length, ...neighbours }; break;
         }
       }
     }
