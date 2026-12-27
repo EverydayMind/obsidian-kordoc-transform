@@ -4,7 +4,7 @@
 
 Convert Korean office documents to Markdown notes inside Obsidian Desktop, preview and edit HWPX, and export Markdown back to HWPX. Everything runs locally and offline; the conversion engine is bundled.
 
-The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.81).
+The interface and the agent tool wording follow the app language: Korean when Obsidian is set to Korean, English otherwise. This is an unofficial plugin built on the MIT-licensed [kordoc](https://github.com/chrisryugj/kordoc) library (bundled engine version 4.25.76; plugin version 4.25.82).
 
 ## Features
 
@@ -53,7 +53,7 @@ The plugin uses the pack only when its engine version, platform and file hashes 
 
 You can skip this section if you don't use an AI agent in Obsidian.
 
-KorDoc Transform exposes an agentinterop v1 capability provider on its plugin instance. A compatible agent host can read the tool definitions and call them after you approve them in the host. The tools read documents without changing them: `get_document_info`, `read_document`, `read_tables`, `read_form_fields`, `compare_documents` and `lint_document`, among others. This is separate from the optional local MCP server, which serves agents outside Obsidian.
+KorDoc Transform exposes an agentinterop v1 capability provider on its plugin instance. A compatible agent host can read the tool definitions and call them after you approve them in the host. The tools read documents without changing them: `get_document_info`, `read_document`, `read_tables`, `read_form_fields`, `compare_documents` and `lint_document`, among others. When most of the pages asked for are scanned images, `read_document` recognizes their text with the [OCR add-on](#ocr-add-on), whether or not OCR is turned on in the settings; without the pack it says why it cannot. This is separate from the optional local MCP server, which serves agents outside Obsidian.
 
 agentinterop v1 is the author's own convention, not an official or widely recognized standard. It lets an Obsidian plugin that runs an AI agent discover tools offered by other plugins through an MCP-like API, without those plugins knowing about any particular agent host.
 

@@ -4,7 +4,7 @@
 
 Obsidian 데스크톱에서 한국 공공·사무 문서를 Markdown 노트로 변환하고, HWPX를 미리 보고 편집하며, Markdown을 다시 HWPX로 내보냅니다. 변환 엔진이 함께 들어 있어 인터넷 연결 없이 내 컴퓨터에서만 처리합니다.
 
-MIT 라이선스 라이브러리 [kordoc](https://github.com/chrisryugj/kordoc)을 쓰는 비공식 플러그인입니다(엔진 버전 4.25.76, 플러그인 버전 4.25.81).
+MIT 라이선스 라이브러리 [kordoc](https://github.com/chrisryugj/kordoc)을 쓰는 비공식 플러그인입니다(엔진 버전 4.25.76, 플러그인 버전 4.25.82).
 
 ## 기능
 
@@ -53,7 +53,7 @@ OCR에는 네이티브 라이브러리(ONNX Runtime, sharp, PDFium)와 약 200MB
 
 Obsidian에서 AI 에이전트를 쓰지 않는다면 이 부분은 건너뛰어도 됩니다.
 
-플러그인 인스턴스에 agentinterop v1 provider가 있어, 호환되는 에이전트 호스트가 도구 정의를 읽고 호출할 수 있습니다(호스트에서 사용자가 승인해야 모델에 보입니다). 도구는 문서를 바꾸지 않고 읽기만 합니다: `get_document_info`, `read_document`, `read_tables`, `read_form_fields`, `compare_documents`, `lint_document` 등. Obsidian 밖의 에이전트를 위한 로컬 MCP 서버(선택)와는 별개입니다.
+플러그인 인스턴스에 agentinterop v1 provider가 있어, 호환되는 에이전트 호스트가 도구 정의를 읽고 호출할 수 있습니다(호스트에서 사용자가 승인해야 모델에 보입니다). 도구는 문서를 바꾸지 않고 읽기만 합니다: `get_document_info`, `read_document`, `read_tables`, `read_form_fields`, `compare_documents`, `lint_document` 등. 읽을 쪽이 대부분 스캔한 그림이면 `read_document`가 설정의 OCR 켜짐과 관계없이 [OCR 추가 팩](#ocr-추가-팩)으로 글자를 인식하고, 팩이 없으면 그 이유를 알려 줍니다. Obsidian 밖의 에이전트를 위한 로컬 MCP 서버(선택)와는 별개입니다.
 
 agentinterop v1 provider는 AI 에이전트 기능을 수행하는 다른 옵시디언 플러그인에서 MCP-like API를 제공하는 개발자 자체 규약으로, 공인된 표준은 아닙니다. 특정 에이전트 호스트를 몰라도, 에이전트를 실행하는 플러그인이 다른 플러그인의 도구를 찾아 쓸 수 있게 하려는 것입니다.
 

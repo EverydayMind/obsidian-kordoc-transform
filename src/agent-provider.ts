@@ -3,6 +3,8 @@ import type { App, TFile } from "obsidian";
 import { parseOffline, preciseDocumentFormat, runDocumentTool, type TableNeighbours, type ToolAction } from "./document-tools";
 import { normalizeKordocProviderPath } from "./verbex-contract";
 import { isAiPrivatePath } from "./ai-privacy";
+import { packUnusableReason } from "./ocr-fallback";
+import { pageCalls, pageRange, recognizePages, scannedPages, type RecognizedPages, type ScannedPages } from "./scanned-pdf";
 import { createHash } from "node:crypto";
 
 /**
@@ -82,7 +84,7 @@ const PAGES = { type: "string", minLength: 1, maxLength: 64, description: L({ ko
       L({ ko: "HWP·HWPX·PDF·DOCX·XLSX·XLS·PPTX(Markdown 노트 제외) 문서의 실제 형식, 쪽 수, 문서 정보, 개요(제목 목록), 표 개수, 본문 길이를 돌려준다. 문서를 읽기 전에 크기와 구성을 알고 싶을 때 부른다.", en: "Return the actual format, page count, metadata, outline (headings), table count and body length of HWP, HWPX, PDF, DOCX, XLSX, XLS and PPTX documents (excluding Markdown notes). Call to learn a document's size and structure before reading it." }),
       { path: PATH }, ["path"]),
     tool("read_document", L({ ko: "문서 본문 읽기", en: "Read document text" }),
-      L({ ko: "문서 본문을 Markdown으로 읽는다. 표는 Markdown 표로 나온다. 한 번에 약 8,000자씩 주며, 결과가 \"계속: cursor=...\"로 끝나면 그 cursor로 다시 불러 이어서 읽는다. 글자 인식(OCR)은 하지 않으므로 스캔한 PDF의 그림 속 글자는 나오지 않는다.", en: "Read document text as Markdown, including Markdown tables. Returns about 8,000 characters per call. If the result ends with \"Continue: cursor=...\", call again with that cursor to continue reading. Does not perform OCR, so text in scanned PDF images is not returned." }),
+      L({ ko: "문서 본문을 Markdown으로 읽는다. 표는 Markdown 표로 나온다. 한 번에 약 8,000자씩 주며, 결과가 \"계속: cursor=...\"로 끝나면 그 cursor로 다시 불러 이어서 읽는다. 스캔한 PDF는 OCR 추가 팩이 있으면 그림에서 글자를 인식해 읽는다.", en: "Read document text as Markdown, including Markdown tables. Returns about 8,000 characters per call. If the result ends with \"Continue: cursor=...\", call again with that cursor to continue reading. In a scanned PDF, text is recognized from the page images if the OCR add-on pack is installed." }),
       { path: PATH, pages: PAGES, cursor: { type: "string", minLength: 1, maxLength: 200, description: L({ ko: "앞선 결과가 준 cursor. pages는 그때와 똑같이 준다. 처음에는 생략한다.", en: "The cursor from a previous result. Supply the same pages value as before. Omit on the first call." }) } }, ["path"]),
     tool("read_tables", L({ ko: "문서 표 읽기", en: "Read document tables" }),
       L({ ko: "문서의 표를 읽는다. table을 생략하면 표 목록(순번, 쪽, 행·열 수, 첫 행)을 주고, table에 순번을 주면 그 표 전체를 Markdown 표로 준다.", en: "Read document tables. Omit table to get a list (index, page, row/column counts and first row), or supply a table index to get that entire table as Markdown." }),
@@ -104,7 +106,11 @@ const instructions = (locale: Locale): string => L({ ko: "한글(HWP·HWPX)·PDF
 import { knownPageCount } from "./page-count";
 
 interface Loaded { file: TFile; path: string; buffer: ArrayBuffer; stamp: string }
-interface Parsed { key: string; markdown: string; format: string; pageCount: number; sectionMode: boolean }
+interface Parsed { markdown: string; format: string; pageCount: number; sectionMode: boolean; scanned?: ScannedPages }
+/** `recognized`: the text of the pages that are pictures. `ocrError`: why there is none. */
+interface ReadText extends Parsed { recognized?: RecognizedPages; ocrError?: string }
+/** A host waits 30 seconds for a tool. The work goes on, so the same call finds the result a little later. */
+const ANSWER_TIME_MS = 25_000;
 // HWPX without a layout cache reports sections, not rendered pages (metadata pageMode "section").
 // Label them as sections so a model does not take "1쪽" as the real page count of a 5-page document.
 const sectionMode = (metadata: unknown): boolean => (metadata as { pageMode?: unknown } | undefined)?.pageMode === "section";
@@ -158,7 +164,8 @@ export function createAgentProvider(app: App, options: AgentProviderOptions, loc
     instructions: instructions(locale),
     tools: tools(options, locale),
   };
-  const parsed = new Map<string, Parsed>();
+  const parsed = new Map<string, Promise<Parsed>>();
+  const recognized = new WeakMap<Parsed, Promise<ReadText>>();
   let disposed = false;
 
   const load = async (input: unknown, label = "path"): Promise<Loaded> => {
@@ -193,19 +200,50 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
     if (size > MAX_FILE_BYTES) throw new ToolError("TOO_LARGE", L({ ko: `파일이 너무 크다(${Math.round(size / 1048576)}MB). 100MB 이하만 읽는다.`, en: `File too large (${Math.round(size / 1048576)}MB). Only files up to 100MB can be read.` }));
     return { file, path, buffer: await app.vault.readBinary(file), stamp: `${(file.stat?.mtime ?? 0).toString(36)}.${size.toString(36)}` };
   };
-  const parse = async (source: Loaded, pages: unknown): Promise<Parsed> => {
+  /** The text of the file itself. Two calls at the same time share one reading. */
+  const parse = (source: Loaded, pages: unknown): Promise<Parsed> => {
     const range = typeof pages === "string" ? pages.trim() : "";
-    const key = `${source.stamp}|${range}`;
-    const cached = parsed.get(source.path);
-    if (cached?.key === key) return cached;
-    let result: Awaited<ReturnType<typeof parseOffline>>;
-    try { result = await parseOffline(source.buffer, { ...(range ? { pages: range } : {}), images: false }); }
-    catch (error) { throw new ToolError("PARSE_FAILED", L({ ko: `문서를 읽지 못했다: ${error instanceof Error ? error.message : String(error)}`, en: `Could not read the document: ${error instanceof Error ? error.message : String(error)}` })); }
-    const entry: Parsed = { key, markdown: result.markdown ?? "", format: String(result.fileType ?? ""), pageCount: Number(result.pageCount) || 0, sectionMode: sectionMode(result.metadata) };
-    parsed.delete(source.path); parsed.set(source.path, entry);
+    const key = `${source.path}|${source.stamp}|${range}`;
+    const cached = parsed.get(key);
+    if (cached) return cached;
+    const entry = parseOffline(source.buffer, { ...(range ? { pages: range } : {}), images: false }).then(
+      (result): Parsed => ({ markdown: result.markdown ?? "", format: String(result.fileType ?? ""), pageCount: Number(result.pageCount) || 0, sectionMode: sectionMode(result.metadata), scanned: scannedPages(result) }),
+      (error: unknown) => {
+        parsed.delete(key);
+        throw new ToolError("PARSE_FAILED", L({ ko: `문서를 읽지 못했다: ${error instanceof Error ? error.message : String(error)}`, en: `Could not read the document: ${error instanceof Error ? error.message : String(error)}` }));
+      },
+    );
+    parsed.set(key, entry);
     // A few recent documents, so cursor paging does not reparse a large file on every call.
-    if (parsed.size > 4) parsed.delete(parsed.keys().next().value as string);
+    if (parsed.size > 8) parsed.delete(parsed.keys().next().value as string);
     return entry;
+  };
+  /** The text of the file, and for a scan the text recognized in its pictures. */
+  const recognize = async (source: Loaded, pages: unknown, started: number): Promise<ReadText> => {
+    const document = await parse(source, pages);
+    const { scanned } = document;
+    if (!scanned?.mostly) return document;
+    let text = recognized.get(document);
+    if (!text) {
+      const error = packUnusableReason();
+      text = error ? Promise.resolve({ ...document, ocrError: error }) : recognizePages(scanned, (part) => parseOffline(source.buffer, part), { started, stopped: () => disposed })
+        .then((result): ReadText => ({ ...document, markdown: result.markdown, recognized: result }));
+      recognized.set(document, text);
+    }
+    const result = await text, read = result.recognized;
+    if (result.markdown.replace(/!\[image\]\([^)]*\)/g, "").trim() || !(result.ocrError || (read?.failed.length && !read.rest.length))) return result;
+    // The next call may try again. When this answer comes too late for its call, the next one gets it.
+    if (Date.now() - started < ANSWER_TIME_MS) recognized.delete(document);
+    const reason = result.ocrError ?? read?.notes.join(" / ");
+    throw new ToolError("OCR_FAILED", L({ ko: `이 PDF의 쪽에는 글자 정보가 없고(스캔한 그림이거나 빈 쪽), 그림에서 글자를 인식하지 못했다. ${reason}`, en: `The pages of this PDF hold no text (scanned images or blank pages), and no text could be recognized in the images. ${reason}` }));
+  };
+  const readText = async (source: Loaded, pages: unknown): Promise<ReadText> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ToolError("STILL_READING", L({ ko: "문서를 아직 읽고 있다. 같은 인자로 다시 부르면 이어서 결과를 준다.", en: "The document is still being read. Call again with the same arguments to get the result." }), true)), ANSWER_TIME_MS);
+    });
+    try { return await Promise.race([recognize(source, pages, Date.now()), late]); }
+    finally { clearTimeout(timer); }
   };
   const resource = (...sources: Loaded[]): JsonObject => ({
     "dev.agentinterop/resource": { path: sources[0].path },
@@ -217,6 +255,38 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
       const output = await runDocumentTool({ action, name: source.file.name, buffer: source.buffer, options: range, second: extra.second, tableIndex: extra.tableIndex });
       return { artifacts: output.artifacts, result: (output.report as { result?: unknown }).result };
     } catch (error) { throw new ToolError("TOOL_FAILED", error instanceof Error ? error.message : String(error)); }
+  };
+
+  /**
+   * Tools that need the text of the file itself find nothing in a scan, and an empty result would look like
+   * an answer. When only some pages are pictures, the returned line says which pages were left out.
+   */
+  const checkScan = async (source: Loaded, pages?: unknown): Promise<string[]> => {
+    if (source.file.extension.toLowerCase() !== "pdf") return [];
+    const scanned = (await parse(source, pages).catch(() => undefined))?.scanned;
+    if (!scanned) return [];
+    if (scanned.pages.length < scanned.requested.length) return [L({ ko: `… ${source.path}에서 그림이라 글자를 보지 못한 쪽: ${pageRange(scanned.pages)}`, en: `… Pages of ${source.path} that are images and were not looked at: ${pageRange(scanned.pages)}` })];
+    const error = packUnusableReason();
+    throw new ToolError("SCANNED_PDF", L({ ko: `이 PDF는 쪽이 글자 없는 그림(스캔)이라 이 도구로는 읽을 글자가 없다: ${source.path}\n${error ? `read_document로도 그림 속 글자를 인식할 수 없다. ${error}` : "read_document를 쓰면 그림에서 글자를 인식해 읽는다. 표도 인식되면 그 본문에 나온다."}`, en: `The pages of this PDF are images without text (a scan), so this tool finds no text in it: ${source.path}\n${error ? `read_document cannot recognize the text of the images either. ${error}` : "read_document recognizes the text of the images. Tables that it can recognize are part of that text."}` }));
+  };
+
+  /** Before the text: how it was read. After the text, once it is read to its end: which pages are left. */
+  const scanNotes = ({ scanned, recognized: read, ocrError }: ReadText): { before: string[]; after: string[] } => {
+    if (!scanned) return { before: [], after: [] };
+    const calls = (pages: number[]): string => pageCalls(pages).map((call) => `pages="${call}"`).join(", ");
+    if (read) return {
+      before: [
+        ...(read.ocr.length ? [L({ ko: `글자 인식(OCR)으로 읽은 쪽: ${pageRange(read.ocr)}. 원본이 그림이라 띄어쓰기나 모양이 비슷한 글자가 원본과 다를 수 있다.`, en: `Pages read by text recognition (OCR): ${pageRange(read.ocr)}. The original is an image, so spacing and similar-looking characters can differ from it.` })] : []),
+        ...(read.empty.length ? [L({ ko: `그림에서 글자를 찾지 못한 쪽: ${pageRange(read.empty)}`, en: `Pages in whose images no letters were found: ${pageRange(read.empty)}` })] : []),
+        ...(read.failed.length ? [L({ ko: `읽지 못한 쪽: ${pageRange(read.failed)}`, en: `Pages that could not be read: ${pageRange(read.failed)}` })] : []),
+        ...read.notes.slice(0, 3).map((note) => clip(note, 160)),
+      ],
+      after: read.rest.length ? [L({ ko: `… 아직 읽지 않은 쪽: ${pageRange(read.rest)}. 이어서 읽으려면 cursor 없이 ${calls(read.rest)}로 부른다.`, en: `… Pages not read yet: ${pageRange(read.rest)}. To go on, call without a cursor and with ${calls(read.rest)}.` })] : [],
+    };
+    const range = pageRange(scanned.pages);
+    return { before: [], after: [ocrError
+      ? L({ ko: `… 그림이라 글자를 읽지 못한 쪽: ${range}. ${ocrError}`, en: `… Pages that are images and whose text was not read: ${range}. ${ocrError}` })
+      : L({ ko: `… 글자가 거의 없고 큰 그림이 있는 쪽: ${range}. ${calls(scanned.pages)}로 부르면 그림에서 글자를 인식해 읽는다.`, en: `… Pages with a large image and almost no text: ${range}. Call with ${calls(scanned.pages)} to recognize the text of the images.` })] };
   };
 
   /** A list over several pages often comes as several tables with the same first row. */
@@ -238,10 +308,14 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
       const outline = (Array.isArray(result.outline) ? result.outline : []) as Array<{ level?: number; text?: string; pageNumber?: number }>;
       const tables = result.blocks.filter((block) => block.type === "table").length;
       const pageCount = knownPageCount(result);
+      const scanned = scannedPages(result);
+      // The engine names the option of its command line here; this tool has its own sentence for these pages.
+      const warnings = (result.warnings ?? []).filter((warning) => warning.code !== "NEEDS_OCR" || !(warning.page === undefined || scanned?.pages.includes(warning.page)));
       const lines = [
         L({ ko: `문서 ${source.path} · 형식 ${format} · ${unitCount(result.pageCount ?? "?", sectionMode(result.metadata))} · 블록 ${result.blocks.length}개 · 표 ${tables}개 · 본문 ${result.markdown.length}자`, en: `Document ${source.path} · Format ${format} · ${unitCount(result.pageCount ?? "?", sectionMode(result.metadata))} · ${result.blocks.length} blocks · ${tables} tables · ${result.markdown.length} body characters` }),
         ...Object.entries(result.metadata ?? {}).filter(([, value]) => typeof value === "string" || typeof value === "number").map(([key, value]) => `${key}: ${clip(value, 200)}`),
-        ...(result.warnings?.length ? [L({ ko: `경고 ${result.warnings.length}건${result.warnings.length > 5 ? " 중 5건 표시" : ""}: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}`, en: `${result.warnings.length} warnings${result.warnings.length > 5 ? " (5 shown)" : ""}: ${result.warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}` })] : []),
+        ...(warnings.length ? [L({ ko: `경고 ${warnings.length}건${warnings.length > 5 ? " 중 5건 표시" : ""}: ${warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}`, en: `${warnings.length} warnings${warnings.length > 5 ? " (5 shown)" : ""}: ${warnings.slice(0, 5).map((warning) => clip((warning as { message?: unknown }).message ?? warning, 160)).join(" / ")}` })] : []),
+        ...(scanned ? [L({ ko: `쪽이 그림이고 글자 정보가 거의 없는 쪽: ${pageRange(scanned.pages)}. ${packUnusableReason() ?? "read_document가 그림에서 글자를 인식해 읽는다."}`, en: `Pages that are images with almost no text: ${pageRange(scanned.pages)}. ${packUnusableReason() ?? "read_document recognizes the text of the images."}` })] : []),
         ...(outline.length ? [L({ ko: "개요:", en: "Outline:" }), ...outline.slice(0, MAX_LISTED).map((item) => L({ ko: `${"  ".repeat(Math.max(0, (item.level ?? 1) - 1))}- ${clip(item.text, 120)}${item.pageNumber ? ` (${item.pageNumber}쪽)` : ""}`, en: `${"  ".repeat(Math.max(0, (item.level ?? 1) - 1))}- ${clip(item.text, 120)}${item.pageNumber ? L({ ko: ` (${item.pageNumber}쪽)`, en: ` (page ${item.pageNumber})` }) : ""}` }))] : []),
         ...(outline.length > MAX_LISTED ? [L({ ko: `… 개요 ${outline.length}개 중 ${MAX_LISTED}개 표시, ${outline.length - MAX_LISTED}개 더 있음`, en: `… ${MAX_LISTED} of ${outline.length} outline items shown; ${outline.length - MAX_LISTED} more` })] : []),
       ];
@@ -262,9 +336,12 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
       if (args.cursor !== undefined) {
         const [position, ...rest] = stringify(args.cursor).split(":");
         offset = Number.parseInt(position, 36);
-        if (!Number.isSafeInteger(offset) || offset < 0 || rest.join(":") !== binding) throw stale();
+        if (!Number.isSafeInteger(offset) || offset < 0 || !rest.join(":").startsWith(binding)) throw stale();
       }
-      const document = await parse(source, range);
+      const document = await readText(source, range);
+      // Text recognized again can differ, and then a position in the old text means nothing.
+      const bound = document.recognized ? `${binding}|${createHash("sha256").update(document.markdown).digest("hex").slice(0, 8)}` : binding;
+      if (args.cursor !== undefined && !stringify(args.cursor).endsWith(`:${bound}`)) throw stale();
       const total = document.markdown.length;
       if (offset > total) throw new ToolError("CURSOR_STALE", L({ ko: "cursor가 문서 끝을 지났다. cursor 없이 다시 읽어라.", en: "The cursor is past the document end. Read again without a cursor." }), true);
       let end = Math.min(total, offset + PAGE_CHARS);
@@ -273,22 +350,25 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
         const breakAt = document.markdown.lastIndexOf("\n", end);
         if (breakAt > offset + PAGE_CHARS / 2) end = breakAt + 1;
       }
-      const cursor = end < total ? `${end.toString(36)}:${binding}` : undefined;
+      const cursor = end < total ? `${end.toString(36)}:${bound}` : undefined;
+      const notes = scanNotes(document);
       const text = [
         L({ ko: `문서 ${source.path} · 형식 ${document.format} · ${unitCount(document.pageCount, document.sectionMode)}${range ? ` · ${document.sectionMode ? "구역" : "쪽"} 범위 ${range}` : ""} · 본문 ${total}자 중 ${offset + (total ? 1 : 0)}~${end}`, en: `Document ${source.path} · Format ${document.format} · ${unitCount(document.pageCount, document.sectionMode)}${range ? L({ ko: ` · ${document.sectionMode ? "구역" : "쪽"} 범위 ${range}`, en: ` · ${document.sectionMode ? L({ ko: "구역", en: "Section" }) : L({ ko: "쪽", en: "Page" })} range ${range}` }) : ""} · Body characters ${offset + (total ? 1 : 0)}–${end} of ${total}` }),
+        ...notes.before,
         document.markdown.slice(offset, end),
+        ...(cursor ? [] : notes.after),
         ...(cursor ? [L({ ko: `… 계속: cursor=${cursor} (남은 ${total - end}자)`, en: `… Continue: cursor=${cursor} (${total - end} characters remaining)` })] : []),
       ].join("\n");
       return {
         content: [{ type: "text", text }],
-        structuredContent: { characters: total, from: offset, to: end, complete: !cursor, ...(cursor ? { cursor } : {}) },
+        structuredContent: { characters: total, from: offset, to: end, complete: !cursor && !document.ocrError && !document.recognized?.rest.length && !document.recognized?.failed.length, ...(document.recognized ? { ocrPages: document.recognized.ocr } : {}), ...(cursor ? { cursor } : {}) },
         _meta: resource(source),
       };
     },
     async read_tables(args): Promise<AgentToolResult> {
       const source = await load(args.path);
       const index = typeof args.table === "number" ? args.table : undefined;
-      const output = await run("tables", source, { pages: args.pages, tableIndex: index });
+      const output = await run("tables", source, { pages: args.pages, tableIndex: index }).catch(async (error: unknown) => { await checkScan(source, args.pages); throw error; });
       const json = output.artifacts.find((artifact) => artifact.extension === "json");
       const tables = (json && typeof json.data === "string" ? JSON.parse(json.data) : []) as Array<{ table?: { rows?: number; cols?: number; cells?: Array<Array<{ text?: string }>> }; page?: number; pageNumber?: number }>;
       if (index !== undefined) {
@@ -311,20 +391,26 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
           _meta: resource(source),
         };
       }
+      const unseen = await checkScan(source, args.pages);
       const lines = tables.map((entry, position) => {
         const shape = entry.table ?? {};
         const page = entry.page ?? entry.pageNumber;
-        const first = (shape.cells?.[0] ?? []).map((cell) => clip(cell?.text, 24)).join(" | ");
-        return L({ ko: `표 ${position + 1}${page ? ` · ${page}쪽` : ""} · ${shape.rows ?? "?"}행 ${shape.cols ?? "?"}열 · 첫 행: ${clip(first, 160)}`, en: `Table ${position + 1}${page ? L({ ko: ` · ${page}쪽`, en: ` · Page ${page}` }) : ""} · ${shape.rows ?? "?"} rows, ${shape.cols ?? "?"} columns · First row: ${clip(first, 160)}` });
+        const rowText = (row: Array<{ text?: string }> = []) => clip(row.map((cell) => clip(cell?.text, 24)).join(" | "), 160);
+        const first = rowText(shape.cells?.[0]);
+        // A title or a unit line over the table hides what its columns are: the first row with a text of its own in most of them is told as well.
+        const head = (shape.cells ?? []).slice(0, 6).findIndex((row) => new Set(row.map((cell) => cell?.text?.trim()).filter(Boolean)).size > row.length / 2);
+        const names = head > 0 ? L({ ko: ` · ${head + 1}행: ${rowText(shape.cells?.[head])}`, en: ` · Row ${head + 1}: ${rowText(shape.cells?.[head])}` }) : "";
+        return L({ ko: `표 ${position + 1}${page ? ` · ${page}쪽` : ""} · ${shape.rows ?? "?"}행 ${shape.cols ?? "?"}열 · 첫 행: ${first}${names}`, en: `Table ${position + 1}${page ? L({ ko: ` · ${page}쪽`, en: ` · Page ${page}` }) : ""} · ${shape.rows ?? "?"} rows, ${shape.cols ?? "?"} columns · First row: ${first}${names}` });
       });
       return {
-        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 표 ${tables.length}개${tables.length ? " · table에 순번을 주면 그 표 전체를 읽는다" : ""}`, en: `Document ${source.path} · ${tables.length} tables${tables.length ? L({ ko: " · table에 순번을 주면 그 표 전체를 읽는다", en: " · Supply a table index in table to read the entire table" }) : ""}` }), bounded(lines, L({ ko: "표", en: "tables" }))].filter(Boolean).join("\n") }],
+        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 표 ${tables.length}개${tables.length ? " · table에 순번을 주면 그 표 전체를 읽는다" : ""}`, en: `Document ${source.path} · ${tables.length} tables${tables.length ? L({ ko: " · table에 순번을 주면 그 표 전체를 읽는다", en: " · Supply a table index in table to read the entire table" }) : ""}` }), bounded(lines, L({ ko: "표", en: "tables" })), ...unseen].filter(Boolean).join("\n") }],
         structuredContent: { tables: tables.length },
         _meta: resource(source),
       };
     },
     async read_form_fields(args): Promise<AgentToolResult> {
       const source = await load(args.path);
+      const unseen = await checkScan(source);
       const report = (await run("form", source)).result as { fields?: Array<{ label?: string; value?: string }>; clickHere?: Array<Record<string, unknown>>; confidence?: number } | undefined;
       const fields = report?.fields ?? [];
       const clickHere = report?.clickHere ?? [];
@@ -333,7 +419,7 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
         ...clickHere.map((field) => L({ ko: `누름틀 ${clip(JSON.stringify(plain(field)), 240)}`, en: `Click-here field ${clip(JSON.stringify(plain(field)), 240)}` })),
       ];
       return {
-        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 양식 칸 ${fields.length}개 · 누름틀 ${clickHere.length}개`, en: `Document ${source.path} · ${fields.length} form fields · ${clickHere.length} click-here fields` }), bounded(lines, L({ ko: "항목", en: "items" }))].filter(Boolean).join("\n") }],
+        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 양식 칸 ${fields.length}개 · 누름틀 ${clickHere.length}개`, en: `Document ${source.path} · ${fields.length} form fields · ${clickHere.length} click-here fields` }), bounded(lines, L({ ko: "항목", en: "items" })), ...unseen].filter(Boolean).join("\n") }],
         structuredContent: { fields: fields.length, clickHere: clickHere.length, ...(typeof report?.confidence === "number" ? { confidence: report.confidence } : {}) },
         _meta: resource(source),
       };
@@ -341,6 +427,7 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
     async compare_documents(args): Promise<AgentToolResult> {
       const source = await load(args.path);
       const second = await load(args.second_path, "second_path");
+      const unseen = [...await checkScan(source), ...await checkScan(second)];
       const diff = (await run("compare", source, { second: second.buffer })).result as { stats?: Record<string, number>; diffs?: Array<{ type?: string; before?: { text?: string }; after?: { text?: string }; cellDiffs?: unknown }> } | undefined;
       const changes = (diff?.diffs ?? []).filter((item) => item.type !== "unchanged");
       const side = (value: unknown) => value ? `「${clip(value, 200)}」` : L({ ko: "(없음)", en: "(none)" });
@@ -352,13 +439,14 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
         return cells.length ? cells : [L({ ko: `[${item.type}] 표`, en: `[${item.type}] Table` })];
       });
       return {
-        content: [{ type: "text", text: [L({ ko: `비교 ${source.path} → ${second.path} · ${Object.entries(diff?.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(" · ")}`, en: `Compare ${source.path} → ${second.path} · ${Object.entries(diff?.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(" · ")}` }), bounded(lines, L({ ko: "변경", en: "changes" }))].filter(Boolean).join("\n") }],
+        content: [{ type: "text", text: [L({ ko: `비교 ${source.path} → ${second.path} · ${Object.entries(diff?.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(" · ")}`, en: `Compare ${source.path} → ${second.path} · ${Object.entries(diff?.stats ?? {}).map(([key, value]) => `${key} ${value}`).join(" · ")}` }), bounded(lines, L({ ko: "변경", en: "changes" })), ...unseen].filter(Boolean).join("\n") }],
         structuredContent: { stats: plain(diff?.stats ?? {}), changes: changes.length },
         _meta: resource(source, second),
       };
     },
     async lint_document(args): Promise<AgentToolResult> {
       const source = await load(args.path);
+      const unseen = await checkScan(source);
       const format = await preciseDocumentFormat(source.buffer);
       const lint = (await run("lint", source)).result as { gongmun?: unknown; munche?: unknown } | undefined;
       const issues = (value: unknown): Array<Record<string, unknown>> => {
@@ -373,7 +461,7 @@ Verify these paths and read in a new request. Do not invent folder prefixes.` })
         ...gongmun.map((issue) => line(L({ ko: "표기", en: "Notation" }), issue)), ...munche.map((issue) => line(L({ ko: "문체", en: "Style" }), issue)),
       ];
       return {
-        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 형식 ${format}${structure ? ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}` : " · 구조 검사는 HWPX만 한다"} · 표기 ${gongmun.length}건 · 문체 ${munche.length}건`, en: `Document ${source.path} · Format ${format}${structure ? L({ ko: ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}`, en: ` · HWPX structure ${structure.ok ? L({ ko: "정상", en: "valid" }) : L({ ko: "문제 있음", en: "has issues" })}` }) : L({ ko: " · 구조 검사는 HWPX만 한다", en: " · Structure validation is available for HWPX only" })} · ${gongmun.length} notation issues · ${munche.length} style issues` }), bounded(lines, L({ ko: "항목", en: "items" })), /^hwp/.test(format) ? L({ ko: "저장된 파일을 검사했다. 문서 편집기에서 고치고 아직 저장하지 않은 내용은 들어 있지 않다.", en: "This checked the saved file. Changes made in a document editor and not saved yet are not in it." }) : ""].filter(Boolean).join("\n") }],
+        content: [{ type: "text", text: [L({ ko: `문서 ${source.path} · 형식 ${format}${structure ? ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}` : " · 구조 검사는 HWPX만 한다"} · 표기 ${gongmun.length}건 · 문체 ${munche.length}건`, en: `Document ${source.path} · Format ${format}${structure ? L({ ko: ` · HWPX 구조 ${structure.ok ? "정상" : "문제 있음"}`, en: ` · HWPX structure ${structure.ok ? L({ ko: "정상", en: "valid" }) : L({ ko: "문제 있음", en: "has issues" })}` }) : L({ ko: " · 구조 검사는 HWPX만 한다", en: " · Structure validation is available for HWPX only" })} · ${gongmun.length} notation issues · ${munche.length} style issues` }), bounded(lines, L({ ko: "항목", en: "items" })), /^hwp/.test(format) ? L({ ko: "저장된 파일을 검사했다. 문서 편집기에서 고치고 아직 저장하지 않은 내용은 들어 있지 않다.", en: "This checked the saved file. Changes made in a document editor and not saved yet are not in it." }) : "", ...unseen].filter(Boolean).join("\n") }],
         structuredContent: { format, ...(structure ? { structureOk: structure.ok === true, structureIssues: structure.issues?.length ?? 0 } : {}), notation: gongmun.length, style: munche.length },
         _meta: resource(source),
       };
